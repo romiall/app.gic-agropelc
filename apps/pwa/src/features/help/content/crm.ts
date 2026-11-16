@@ -16,6 +16,13 @@ export const CRM_HELP: readonly ScreenHelp[] = [
         to: ROUTES.newProspect,
       }),
     ],
+    ifBlocked: [
+      {
+        symptom: 'Le portefeuille est vide ou un client suivi manque à la liste.',
+        fix: 'Lancez une synchronisation en zone couverte ; si le client est rattaché à un collègue, demandez au Responsable commercial sa réaffectation.',
+        to: ROUTES.reassignCustomers,
+      },
+    ],
   },
   {
     path: ROUTES.newProspect,
@@ -24,6 +31,13 @@ export const CRM_HELP: readonly ScreenHelp[] = [
       'Enregistrer un contact : nom, téléphone ou position, zone et source. Un doublon de téléphone est signalé avant l’envoi ; le compte est aussitôt proposé à la vente.',
     actions: [
       act('create', 'Créer le prospect', 'Peu de champs obligatoires ; possible sans réseau.'),
+    ],
+    ifBlocked: [
+      {
+        symptom: 'Un doublon de téléphone ou de nom est signalé à la création.',
+        fix: 'Cherchez ce client dans Mon portefeuille : s’il appartient à un autre commercial, demandez au Responsable commercial sa réaffectation.',
+        to: ROUTES.portfolio,
+      },
     ],
     next: [go('Visite', ROUTES.newVisit, 'noter le résultat d’une visite')],
   },
@@ -38,6 +52,13 @@ export const CRM_HELP: readonly ScreenHelp[] = [
         'Enregistrer la visite',
         'Les signalements (hors session, loin du compte) sont annoncés avant l’envoi.',
       ),
+    ],
+    ifBlocked: [
+      {
+        symptom: 'La visite signale « hors session de travail » ou « client absent ».',
+        fix: 'Prenez service avant de partir en tournée et synchronisez votre appareil pour retrouver vos comptes.',
+        to: ROUTES.service,
+      },
     ],
   },
   {
@@ -86,6 +107,14 @@ export const CRM_HELP: readonly ScreenHelp[] = [
         { online: true },
       ),
     ],
+    ifBlocked: [
+      {
+        symptom:
+          'Le nouveau commercial n’apparaît pas ou la réaffectation est impossible hors ligne.',
+        fix: 'La réaffectation exige du réseau et que le commercial soit actif sur un rôle commercial dans Comptes et rôles.',
+        to: ROUTES.users,
+      },
+    ],
   },
   {
     path: ROUTES.performance,
@@ -116,6 +145,12 @@ export const CRM_HELP: readonly ScreenHelp[] = [
         online: true,
       }),
     ],
+    ifBlocked: [
+      {
+        symptom: 'L’objectif est refusé pour chevauchement de période ou périmètre interdit.',
+        fix: 'Annulez l’objectif qui se chevauche sur la même période ou choisissez une cible de votre équipe/site.',
+      },
+    ],
   },
   {
     path: ROUTES.service,
@@ -133,6 +168,12 @@ export const CRM_HELP: readonly ScreenHelp[] = [
         'Terminer le service',
         'La session se ferme ; à défaut, elle est close à 23 h 59.',
       ),
+    ],
+    ifBlocked: [
+      {
+        symptom: 'La prise de service est refusée (position imprécise ou hors zone).',
+        fix: 'Activez la géolocalisation du téléphone en extérieur ; après des refus répétés, utilisez la demande de dérogation motivée (validée par votre supérieur).',
+      },
     ],
   },
   {

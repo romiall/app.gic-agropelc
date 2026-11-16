@@ -72,4 +72,13 @@ describe('LoginScreen (ECR-ADM-01)', () => {
     await user.click(screen.getByRole('button', { name: 'Se connecter' }));
     expect(loginWithPassword).toHaveBeenCalledWith('+237600000000', 'secret');
   });
+
+  it('ouvre l’aide contextuelle de connexion avec le bouton « ? »', async () => {
+    stubUseAuth();
+    const user = userEvent.setup();
+    render(<LoginScreen />);
+    await user.click(screen.getByRole('button', { name: 'Aide de cette page' }));
+    expect(screen.getByRole('dialog')).toHaveTextContent('Connexion à l’application');
+    expect(screen.getByRole('dialog')).toHaveTextContent('En cas de blocage ou de restriction');
+  });
 });

@@ -12,6 +12,7 @@
 import { useState } from 'react';
 import { useLiveQuery } from 'dexie-react-hooks';
 import { useTranslation } from 'react-i18next';
+import { useSearchParams } from 'react-router-dom';
 import {
   Badge,
   Banner,
@@ -168,11 +169,17 @@ function DecisionForm({
 
 export function DevicesScreen() {
   const { t } = useTranslation();
+  const [searchParams] = useSearchParams();
   const { state, deviceId: thisDeviceId } = useAuth();
   const userId = state.status === 'unlocked' ? state.userId : undefined;
   const online = useOnline();
   const refs = useSalesReferences();
-  const [filter, setFilter] = useState<DeviceFilter>('PENDING');
+  const paramFilter = searchParams.get('statut');
+  const initialFilter: DeviceFilter =
+    paramFilter && (DEVICE_FILTERS as readonly string[]).includes(paramFilter)
+      ? (paramFilter as DeviceFilter)
+      : 'ACTIVE';
+  const [filter, setFilter] = useState<DeviceFilter>(initialFilter);
   const [search, setSearch] = useState('');
   const [open, setOpen] = useState<{ deviceId: string; action: DeviceAction } | null>(null);
   const [last, setLast] = useState<string>();

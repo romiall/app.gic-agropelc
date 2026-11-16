@@ -7,7 +7,7 @@
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useSearchParams } from 'react-router-dom';
-import { ROUTES } from '../../app/screens.js';
+import { holdsAnyRole, ROLE_SETS, ROUTES } from '../../app/screens.js';
 import {
   Badge,
   Banner,
@@ -23,6 +23,7 @@ import {
 } from '../../components/ui/index.js';
 import { useOnline } from '../../platform/useOnline.js';
 import { useAuth } from '../auth/AuthContext.js';
+import { useRememberedNavigation } from '../navigation/navigation-store.js';
 import { formatDateTime } from '../home/format-home.js';
 import { readPages, useOnlineRead, useRefreshOnVisible, type Pages } from '../sales/online-read.js';
 import { useSalesReferences } from '../sales/references.js';
@@ -53,6 +54,8 @@ export function SyncMonitorScreen() {
   const { t } = useTranslation();
   const { state, deviceId: thisDeviceId } = useAuth();
   const userId = state.status === 'unlocked' ? state.userId : undefined;
+  const navigation = useRememberedNavigation(userId);
+  const canResolveConflicts = holdsAnyRole(navigation?.roles ?? [], ROLE_SETS.syncConflicts);
   const online = useOnline();
   const refs = useSalesReferences();
   const [searchParams] = useSearchParams();
@@ -68,7 +71,7 @@ export function SyncMonitorScreen() {
     'monitor-devices',
   );
   const conflictsRead = useOnlineRead<Pages<{ readonly id: string }>>(
-    online ? OPEN_CONFLICTS_PATH : null,
+    online && canResolveConflicts ? OPEN_CONFLICTS_PATH : null,
     (path) => readPages<{ readonly id: string }>([path], 'conflicts', MAX_PAGES),
     online,
     'monitor-conflicts',
@@ -111,9 +114,11 @@ export function SyncMonitorScreen() {
         title={t('nav.screens.sync_monitor')}
         actions={
           <div className="adm-actions">
-            <LinkButton to={ROUTES.syncConflicts} variant="outline" size="sm">
-              {t('nav.screens.sync_conflicts')}
-            </LinkButton>
+            {canResolveConflicts ? (
+              <LinkButton to={ROUTES.syncConflicts} variant="outline" size="sm">
+                {t('nav.screens.sync_conflicts')}
+              </LinkButton>
+            ) : null}
             {allDevices && !devicesRead.failed ? (
               <Button variant="tonal" icon="sync" onClick={refreshAll} disabled={devicesRead.stale}>
                 {t('sync_monitor.refresh')}
@@ -126,7 +131,7 @@ export function SyncMonitorScreen() {
         <p>{t('sync_monitor.intro')}</p>
       </HelpDisclosure>
 
-      {openConflictsCount > 0 ? (
+      {canResolveConflicts && openConflictsCount > 0 ? (
         <Banner
           tone="warn"
           action={

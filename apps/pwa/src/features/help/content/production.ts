@@ -61,6 +61,13 @@ export const PRODUCTION_HELP: readonly ScreenHelp[] = [
         { roles: ROLE_SETS.lotSheet, to: ROUTES.lotSheet },
       ),
     ],
+    ifBlocked: [
+      {
+        symptom: 'Aucun lot actif n’apparaît dans la liste.',
+        fix: 'Vérifiez dans « Lots planifiés » ci-dessous s’il faut d’abord y faire entrer des animaux, ou créez un lot depuis « Nouveau lot ». Pour un élevage déjà démarré avant l’application, utilisez l’onglet « Reprise d’un lot ».',
+        to: ROUTES.lotSetup,
+      },
+    ],
     next: [
       go('Nouveau lot', ROUTES.lotSetup, 'quand aucun lot n’est ouvert'),
       go(
@@ -108,6 +115,18 @@ export const PRODUCTION_HELP: readonly ScreenHelp[] = [
         { roles: ROLE_SETS.lotSheet, to: ROUTES.lotSheet, online: true },
       ),
     ],
+    ifBlocked: [
+      {
+        symptom: 'Aucune ferme, bâtiment ou produit biologique n’est proposé.',
+        fix: 'Vérifiez avec l’Administrateur que la ferme et ses bâtiments existent dans Organisation et que le produit « suivi par lot » existe au Catalogue.',
+        to: ROUTES.organization,
+      },
+      {
+        symptom: 'Le lot reste planifié ou l’entrée d’animaux signale un stock nul.',
+        fix: 'Enregistrez d’abord la réception des animaux sur la ferme (Réception sans bon de commande ou éclosion), puis faites l’entrée dans le lot.',
+        to: ROUTES.purchaseReceiptFree,
+      },
+    ],
     next: [
       go('Saisie du jour', ROUTES.productionLots, 'une fois les animaux entrés, le lot est actif'),
     ],
@@ -154,6 +173,18 @@ export const PRODUCTION_HELP: readonly ScreenHelp[] = [
         { roles: ROLE_SETS.lotSheet, to: ROUTES.lotSheet },
       ),
     ],
+    ifBlocked: [
+      {
+        symptom: 'Le formulaire d’aliment ou d’intrant indique un stock insuffisant sur la ferme.',
+        fix: 'Réceptionnez la livraison ou transférez le sac depuis le magasin central vers le magasin de la ferme avant de saisir la consommation.',
+        to: ROUTES.stock,
+      },
+      {
+        symptom: 'Impossible d’enregistrer une saisie sur ce lot.',
+        fix: 'Un lot planifié sans animaux doit d’abord recevoir une entrée ; un lot clôturé n’accepte plus de saisie. Vérifiez le statut sur la Fiche du lot.',
+        to: ROUTES.lotSheet,
+      },
+    ],
     next: [
       go('Fiche du lot', ROUTES.lotSheet, 'effectif, mortalité, indicateurs et coûts'),
       go('Sortie vers la vente', ROUTES.productionOutput, 'quand les animaux sont prêts'),
@@ -185,6 +216,12 @@ export const PRODUCTION_HELP: readonly ScreenHelp[] = [
         'Les œufs « à couver » se mettent en incubateur depuis l’écran des incubations.',
         { roles: ROLE_SETS.incubation, to: ROUTES.incubation },
       ),
+    ],
+    ifBlocked: [
+      {
+        symptom: 'Le bouton d’enregistrement reste bloqué ou la répartition est refusée.',
+        fix: 'Vérifiez que la somme des œufs cassés, non conformes, à couver et commercialisables par calibre est exactement égale au total collecté et qu’un magasin de destination est choisi.',
+      },
     ],
     next: [
       go('Incubations', ROUTES.incubation, 'pour mettre les œufs à couver en incubateur'),
@@ -228,6 +265,13 @@ export const PRODUCTION_HELP: readonly ScreenHelp[] = [
         { online: true },
       ),
     ],
+    ifBlocked: [
+      {
+        symptom: 'Aucun incubateur, éclosoir ou œuf à couver n’est proposé.',
+        fix: 'Enregistrez d’abord la collecte ou la réception des œufs à couver, puis vérifiez avec l’Administrateur que l’incubateur et l’éclosoir existent sur la ferme.',
+        to: ROUTES.eggCollection,
+      },
+    ],
     next: [
       go(
         'Nouveau lot',
@@ -256,6 +300,13 @@ export const PRODUCTION_HELP: readonly ScreenHelp[] = [
         'Envoyer des animaux vers la vente',
         'Bâtiment d’origine, destination, nombre de têtes, transporteur et note. Le destinataire reçoit le transfert sur son téléphone.',
       ),
+    ],
+    ifBlocked: [
+      {
+        symptom: 'Impossible d’envoyer plus d’animaux ou aucune destination n’apparaît.',
+        fix: 'Passez d’abord le lot au statut « En vente », ne dépassez pas l’effectif disponible du bâtiment et demandez à l’Administrateur si le magasin ou point de vente destinataire manque.',
+        to: ROUTES.organization,
+      },
     ],
     next: [
       go(
@@ -304,6 +355,13 @@ export const PRODUCTION_HELP: readonly ScreenHelp[] = [
         'Dans les listes « Entrées » et « Pesées » : les animaux d’une entrée retournent à leur origine, une pesée n’est plus comptée ; il faut un motif.',
         { roles: ROLE_SETS.lotSetup, online: true },
       ),
+    ],
+    ifBlocked: [
+      {
+        symptom: 'La clôture du lot est refusée.',
+        fix: 'Sortez ou déclarez d’abord tous les animaux restants, puis faites approuver les mortalités encore en attente dans Validations avant de clôturer.',
+        to: ROUTES.approvals,
+      },
     ],
     next: [go('Lots de production', ROUTES.productionLots, 'retour à la liste des lots')],
   },

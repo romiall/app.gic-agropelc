@@ -13,12 +13,22 @@
 import { useId, useState, type ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useLiveQuery } from 'dexie-react-hooks';
-import { Banner, Button, Icon, List, ListRow, PageHeader } from '../../components/ui/index.js';
+import { holdsAnyRole, ROLE_SETS, ROUTES } from '../../app/screens.js';
+import {
+  Banner,
+  Button,
+  Icon,
+  LinkButton,
+  List,
+  ListRow,
+  PageHeader,
+} from '../../components/ui/index.js';
 import { getDb } from '../../storage/db.js';
 import { acknowledgeCommand } from '../../sync/outbox.js';
 import { pendingAttachments } from '../../sync/attachment-upload.js';
 import { refusedPhotosCount } from '../attachments/attachments.js';
 import { useAuth } from '../auth/AuthContext.js';
+import { useRememberedNavigation } from '../navigation/navigation-store.js';
 import { awaitsDeviceApproval } from '../sales/pending.js';
 import { HelpDisclosure } from '../users/HelpDisclosure.js';
 import { operationLabel } from './operation-label.js';
@@ -44,6 +54,8 @@ export function SyncScreen() {
   const [syncing, setSyncing] = useState(false);
   // Photos de l'utilisateur encore à envoyer (MP-10) : elles partent après les opérations.
   const userId = state.status === 'unlocked' ? state.userId : undefined;
+  const navigation = useRememberedNavigation(userId);
+  const roles = navigation?.roles ?? [];
   const photos = useLiveQuery(() => pendingAttachments(getDb(), userId), [userId]);
   const refusedPhotos = useLiveQuery(() => refusedPhotosCount(userId), [userId]);
 
@@ -75,7 +87,17 @@ export function SyncScreen() {
         {status.pending.some(
           (command) => command.author_user_id === state.userId && awaitsDeviceApproval(command),
         ) ? (
-          <Banner tone="warn" role="status">
+          <Banner
+            tone="warn"
+            role="status"
+            action={
+              holdsAnyRole(roles, ROLE_SETS.deviceRead) ? (
+                <LinkButton to={`${ROUTES.devices}?statut=PENDING`} variant="tonal" size="sm">
+                  {t('sync.open_devices')}
+                </LinkButton>
+              ) : undefined
+            }
+          >
             {t('sync.device_pending_notice')}
           </Banner>
         ) : null}
@@ -88,7 +110,21 @@ export function SyncScreen() {
           </Banner>
         ) : null}
         {refusedPhotos && refusedPhotos > 0 ? (
-          <Banner tone="warn" role="status">
+          <Banner
+            tone="warn"
+            role="status"
+            action={
+              holdsAnyRole(roles, ROLE_SETS.production) ? (
+                <LinkButton to={ROUTES.productionLots} variant="tonal" size="sm">
+                  {t('sync.open_repairs')}
+                </LinkButton>
+              ) : holdsAnyRole(roles, ROLE_SETS.purchaseReceipt) ? (
+                <LinkButton to={ROUTES.purchaseReceipts} variant="tonal" size="sm">
+                  {t('sync.open_repairs')}
+                </LinkButton>
+              ) : undefined
+            }
+          >
             {t('sync.photos_refused', { count: refusedPhotos })}
           </Banner>
         ) : null}

@@ -20,29 +20,33 @@ const connect = (
   uow: UnitOfWork,
   deviceId: string,
   userId: string,
-  options: { readonly bound?: boolean } = {},
+  options: { readonly bound?: boolean; readonly approvalRequired?: boolean } = {},
 ) =>
   findOrEnrollDevice(uow, {
     deviceId,
     enrolledByUserId: userId,
     now: NOW,
     ...(options.bound !== undefined ? { boundToEnroller: options.bound } : {}),
+    ...(options.approvalRequired !== undefined
+      ? { approvalRequired: options.approvalRequired }
+      : {}),
   });
 
 describe('Appareil lié au compte qui l’a connecté (AV-296, choix (b))', () => {
-  it('réglage faux (défaut) : un autre compte se connecte comme avant, l’appareil garde son premier enrôleur', async () => {
+  it('réglage faux (défaut AV-557) : appareil actif dès la connexion et un autre compte se connecte, l’appareil garde son premier enrôleur', async () => {
     await withTestUow(async (uow) => {
       const [first, second] = [await insertTestUser(uow), await insertTestUser(uow)];
       const deviceId = freshUuid();
-      expect(await connect(uow, deviceId, first)).toMatchObject({ ok: true, status: 'PENDING' });
-      expect(await connect(uow, deviceId, second)).toMatchObject({ ok: true });
+      expect(await connect(uow, deviceId, first)).toMatchObject({ ok: true, status: 'ACTIVE' });
+      expect(await connect(uow, deviceId, second)).toMatchObject({ ok: true, status: 'ACTIVE' });
       expect(await connect(uow, deviceId, second, { bound: false })).toMatchObject({ ok: true });
       const row = await uow
         .selectFrom('identity_devices')
-        .select('enrolled_by_user_id')
+        .select(['enrolled_by_user_id', 'approved_by'])
         .where('id', '=', toBin(deviceId))
         .executeTakeFirstOrThrow();
       expect(row.enrolled_by_user_id!.equals(toBin(first))).toBe(true);
+      expect(row.approved_by!.equals(toBin(first))).toBe(true);
     });
   });
 
@@ -104,11 +108,30 @@ describe('Appareil en attente : les approbateurs sont prévenus (AV-432)', () =>
       .where('aggregate_id', '=', toBin(deviceId))
       .execute();
 
-  it('la première connexion publie DeviceEnrollmentRequested, une seule fois par appareil', async () => {
+  it('réglage faux (défaut AV-557) : aucun événement émis et un appareil déjà PENDING passe ACTIVE à la reconnexion', async () => {
+    await withTestUow(async (uow) => {
+      const [first, second] = [await insertTestUser(uow), await insertTestUser(uow)];
+      const activeId = freshUuid();
+      expect(await connect(uow, activeId, first)).toMatchObject({ ok: true, status: 'ACTIVE' });
+      expect(await eventsOf(uow, activeId)).toHaveLength(0);
+
+      const pendingId = freshUuid();
+      expect(await connect(uow, pendingId, first, { approvalRequired: true })).toMatchObject({
+        ok: true,
+        status: 'PENDING',
+      });
+      expect(await connect(uow, pendingId, second, { approvalRequired: false })).toMatchObject({
+        ok: true,
+        status: 'ACTIVE',
+      });
+    });
+  });
+
+  it('approbation activée (approvalRequired = true) : la première connexion publie DeviceEnrollmentRequested, une seule fois par appareil', async () => {
     await withTestUow(async (uow) => {
       const [first, second] = [await insertTestUser(uow), await insertTestUser(uow)];
       const deviceId = freshUuid();
-      const check = await connect(uow, deviceId, first);
+      const check = await connect(uow, deviceId, first, { approvalRequired: true });
       expect(check).toMatchObject({ ok: true, status: 'PENDING' });
       const events = await eventsOf(uow, deviceId);
       expect(events).toHaveLength(1);
@@ -121,9 +144,9 @@ describe('Appareil en attente : les approbateurs sont prévenus (AV-432)', () =>
         short_code: check.ok ? check.shortCode : '',
         enrolled_by_user_id: first,
       });
-      // Les connexions suivantes (même compte ou un autre) retrouvent l'appareil : rien de plus n'est publié.
-      await connect(uow, deviceId, first);
-      await connect(uow, deviceId, second);
+      // Les connexions suivantes avec approbation requise retrouvent l'appareil : rien de plus n'est publié.
+      await connect(uow, deviceId, first, { approvalRequired: true });
+      await connect(uow, deviceId, second, { approvalRequired: true });
       expect(await eventsOf(uow, deviceId)).toHaveLength(1);
       expect(fromBin(toBin(deviceId))).toBe(deviceId);
     });

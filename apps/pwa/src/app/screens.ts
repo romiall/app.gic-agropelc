@@ -464,11 +464,12 @@ export const ROLE_SETS = {
     'FINANCE',
   ],
   /**
-   * ECR-ADM-05 : `identity.device.read` (DIR ALL, ADM ALL, RCO TEAM, RPR SITE depuis AV-261, RFE SITE,
+   * ECR-ADM-05 : `identity.device.read` (DIR ALL, ADM ALL, SUP ALL, RCO TEAM, RPR SITE depuis AV-261, RFE SITE,
    * MAG SITE). Les actions de chaque appareil viennent du serveur (`actions`, BR-ADM-025).
    */
   deviceRead: [
     'DIRECTION',
+    'SUPERVISION',
     'ADMIN',
     'RESP_COMMERCIAL',
     'RESP_PRODUCTION',
@@ -499,8 +500,16 @@ export const ROLE_SETS = {
    * le serveur borne la lecture (AV-493).
    */
   auditRead: ['DIRECTION', 'SUPERVISION', 'ADMIN', 'FINANCE'],
-  /** ECR-SYN-02 (RP-3) : `sync.monitor.read` (ADM, DIR et SUP, portée ALL). */
-  syncMonitor: ['ADMIN', 'DIRECTION', 'SUPERVISION'],
+  /** ECR-SYN-02 (RP-3) : `sync.monitor.read` (ADM, DIR, SUP ALL ; RCO TEAM ; RPR, RFE, MAG SITE). */
+  syncMonitor: [
+    'ADMIN',
+    'DIRECTION',
+    'SUPERVISION',
+    'RESP_COMMERCIAL',
+    'RESP_PRODUCTION',
+    'RESP_FERME',
+    'MAGASINIER',
+  ],
   /**
    * ECR-SYN-03 (RP-3) : `sync.conflict.resolve` (DIR, ADM, FIN, RCO, RPR, RFE, MAG, RAC — rôles propriétaires
    * de la matrice des conflits, 03-matrice-conflits.md).
@@ -713,6 +722,7 @@ export const SCREENS: readonly ScreenEntry[] = [
     group: 'crm',
     roles: ROLE_SETS.portfolio,
     actionCodes: [],
+    signalCodes: ['INACTIVE_CUSTOMERS'],
     offline: true,
   },
   {
@@ -789,6 +799,8 @@ export const SCREENS: readonly ScreenEntry[] = [
     // « Alertes de stock » du magasinier : l'écran s'ouvre sur les produits sous le seuil.
     actionCodes: ['STOCK_ALERTS'],
     actionQuery: { STOCK_ALERTS: '?alertes=1' },
+    signalCodes: ['STOCK_OUT', 'STOCK_LOW'],
+    signalQuery: { STOCK_OUT: '?alertes=1', STOCK_LOW: '?alertes=1' },
     offline: true,
   },
   {
@@ -825,6 +837,7 @@ export const SCREENS: readonly ScreenEntry[] = [
     group: 'stock',
     roles: ROLE_SETS.countPerform,
     actionCodes: ['COUNT'],
+    signalCodes: ['STOCK_NEGATIVE'],
     offline: true,
   },
   {
@@ -898,7 +911,8 @@ export const SCREENS: readonly ScreenEntry[] = [
       MORTALITY: '?types=MORTALITY,ANIMAL_COUNT_ADJUSTMENT',
       DISCOUNTS: '?types=PRICE_OVERRIDE',
     },
-    signalCodes: ['APPROVALS_PENDING'],
+    signalCodes: ['APPROVALS_PENDING', 'PAYMENT_DUPLICATES'],
+    signalQuery: { PAYMENT_DUPLICATES: '?types=PAYMENT_DUPLICATE' },
     offline: false,
   },
   {
@@ -997,6 +1011,7 @@ export const SCREENS: readonly ScreenEntry[] = [
     group: 'procurement',
     roles: ROLE_SETS.orderMatching,
     actionCodes: ['RECEIPTS'],
+    signalCodes: ['RECEIPTS_TO_REVIEW'],
     offline: false,
   },
   {
@@ -1101,6 +1116,12 @@ export const SCREENS: readonly ScreenEntry[] = [
     group: 'finance',
     roles: ROLE_SETS.treasury,
     actionCodes: ['CASH_SESSIONS'],
+    signalCodes: [
+      'CASH_VARIANCE',
+      'CASH_SESSION_OPEN_LONG',
+      'CASH_TRANSFER_NOT_RECEIVED',
+      'CASH_NEGATIVE',
+    ],
     offline: false,
   },
   {
@@ -1146,6 +1167,8 @@ export const SCREENS: readonly ScreenEntry[] = [
     group: 'finance',
     roles: ROLE_SETS.receivables,
     actionCodes: ['RECEIVABLES'],
+    signalCodes: ['OVERDUE_RECEIVABLE'],
+    signalQuery: { OVERDUE_RECEIVABLE: '?vue=OVERDUE' },
     offline: false,
   },
   {
@@ -1358,16 +1381,55 @@ export function routeOfAction(
 }
 
 /**
- * Route d'un signal de l'accueil : celle du serveur, à défaut celle de l'écran livré qui déclare ce
- * signal (`signalCodes`, ADR-036 : la PWA connaît ses écrans, le serveur peut ne renseigner aucune route).
+ * Route d'un signal de l'accueil : celle du serveur, à défaut celle de l'écran accessible aux rôles
+ * détenus par l'utilisateur (`signalCodes`, ADR-036 + contrôle d'accès par rôle).
  */
-export function routeOfSignal(signal: {
-  readonly code: string;
-  readonly action?: { readonly route: string | null } | null;
-}): string | null {
+export function routeOfSignal(
+  signal: {
+    readonly code: string;
+    readonly action?: { readonly route: string | null } | null;
+  },
+  heldRoles?: readonly string[],
+): string | null {
   if (signal.action?.route) return signal.action.route;
+  const roles = heldRoles ?? [];
+  if (roles.length > 0) {
+    if (signal.code === 'OVERDUE_RECEIVABLE' && !holdsAnyRole(roles, ROLE_SETS.receivables)) {
+      return holdsAnyRole(roles, ROLE_SETS.paymentRecord) ? ROUTES.collect : ROUTES.portfolio;
+    }
+    if (signal.code === 'STOCK_NEGATIVE' && !holdsAnyRole(roles, ROLE_SETS.countPerform)) {
+      if (holdsAnyRole(roles, ROLE_SETS.syncConflicts)) return ROUTES.syncConflicts;
+      if (holdsAnyRole(roles, ROLE_SETS.stockLedger)) return ROUTES.stockLedger;
+      return `${ROUTES.stock}?alertes=1`;
+    }
+    if (signal.code === 'DEVICES_STALE' && !holdsAnyRole(roles, ROLE_SETS.syncMonitor)) {
+      if (holdsAnyRole(roles, ROLE_SETS.distributionDashboard)) return ROUTES.distribution;
+      if (holdsAnyRole(roles, ROLE_SETS.deviceRead)) return ROUTES.devices;
+      return null;
+    }
+    if (
+      (signal.code === 'CASH_VARIANCE' ||
+        signal.code === 'CASH_SESSION_OPEN_LONG' ||
+        signal.code === 'CASH_TRANSFER_NOT_RECEIVED' ||
+        signal.code === 'CASH_NEGATIVE') &&
+      !holdsAnyRole(roles, ROLE_SETS.treasury)
+    ) {
+      if (holdsAnyRole(roles, ROLE_SETS.analyticsFinance)) return ROUTES.analyticsFinance;
+      if (holdsAnyRole(roles, ROLE_SETS.cashSessionOperate)) return ROUTES.cash;
+      if (holdsAnyRole(roles, ROLE_SETS.cashTransferRecord)) return ROUTES.cashTransfers;
+      return null;
+    }
+    if (signal.code === 'PAYMENT_DUPLICATES' && !holdsAnyRole(roles, ROLE_SETS.approvals)) {
+      if (holdsAnyRole(roles, ROLE_SETS.treasury)) return ROUTES.treasury;
+      return null;
+    }
+  }
   const screen = SCREENS.find((candidate) => candidate.signalCodes?.includes(signal.code));
-  return screen ? `${screen.path}${screen.signalQuery?.[signal.code] ?? ''}` : null;
+  if (!screen) return null;
+  if (roles.length > 0 && screen.roles !== 'ALL' && !holdsAnyRole(roles, screen.roles)) {
+    return null;
+  }
+  return `${screen.path}${screen.signalQuery?.[signal.code] ?? ''}`;
 }
 
 /** Écrans proposés à un utilisateur selon ses rôles, dans l'ordre du registre. */

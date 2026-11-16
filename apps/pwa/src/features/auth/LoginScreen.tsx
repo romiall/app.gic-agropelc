@@ -5,11 +5,12 @@
 import { useState, type FormEvent } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Banner, Button, Field, Input } from '../../components/ui/index.js';
+import { AUTH_HELP } from '../help/content/auth.js';
 import { AuthLayout } from './AuthLayout.js';
 import { useAuth } from './AuthContext.js';
 
 export function LoginScreen() {
-  const { t } = useTranslation();
+  const { t, i18n } = useTranslation();
   const { state, loginWithPassword } = useAuth();
   const [phone, setPhone] = useState('');
   const [password, setPassword] = useState('');
@@ -29,7 +30,11 @@ export function LoginScreen() {
   };
 
   return (
-    <AuthLayout title={t('auth.login_title')} subtitle={t('auth.login_subtitle')}>
+    <AuthLayout
+      title={t('auth.login_title')}
+      subtitle={t('auth.login_subtitle')}
+      help={AUTH_HELP.login}
+    >
       <form className="auth-form stack" onSubmit={(event) => void onSubmit(event)}>
         <Field label={t('auth.phone_label')}>
           {(control) => (
@@ -72,7 +77,13 @@ export function LoginScreen() {
             </div>
           )}
         </Field>
-        {error && <Banner tone="bad">{t(`auth.error_${error.toLowerCase()}`)}</Banner>}
+        {error && (
+          <Banner tone="bad">
+            {i18n.exists(`auth.error_${error.toLowerCase()}`)
+              ? t(`auth.error_${error.toLowerCase()}`)
+              : t('auth.error_unknown')}
+          </Banner>
+        )}
         <Button type="submit" size="lg" block loading={submitting}>
           {submitting ? t('auth.submitting') : t('auth.submit')}
         </Button>

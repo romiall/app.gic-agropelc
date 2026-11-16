@@ -11,13 +11,14 @@ import { useLiveQuery } from 'dexie-react-hooks';
 import { useTranslation } from 'react-i18next';
 import { Link } from 'react-router-dom';
 import type { DashboardKpi, DashboardResponse } from '@gic/contracts';
-import { ROUTES } from '../../app/screens.js';
+import { holdsAnyRole, ROLE_SETS, ROUTES } from '../../app/screens.js';
 import {
   Badge,
   Banner,
   Button,
   EmptyState,
   Field,
+  LinkButton,
   PageHeader,
   Select,
   SkeletonRows,
@@ -69,7 +70,9 @@ export function RoleDashboardScreen({ code, titleKey, offlineCapable }: RoleDash
   const { state } = useAuth();
   const unlocked = state.status === 'unlocked' ? state : undefined;
   const navigation = useRememberedNavigation(unlocked?.userId);
-  const canExplore = Boolean(navigation?.roles.some((r) => EXPLORER_ROLES.has(r)));
+  const roles = navigation?.roles ?? [];
+  const canExplore = Boolean(roles.some((r) => EXPLORER_ROLES.has(r)));
+  const canMonitorSync = holdsAnyRole(roles, ROLE_SETS.syncMonitor);
 
   const [period, setPeriod] = useState<DashboardPeriodOption>('MONTH');
 
@@ -184,12 +187,19 @@ export function RoleDashboardScreen({ code, titleKey, offlineCapable }: RoleDash
               })}
             </span>
             {dashRead.data.freshness.staleDevices > 0 ? (
-              <Badge tone="warn">
-                {t('analytics.staleDevices', {
-                  stale: dashRead.data.freshness.staleDevices,
-                  total: dashRead.data.freshness.devicesInScope,
-                })}
-              </Badge>
+              <>
+                <Badge tone="warn">
+                  {t('analytics.staleDevices', {
+                    stale: dashRead.data.freshness.staleDevices,
+                    total: dashRead.data.freshness.devicesInScope,
+                  })}
+                </Badge>
+                {canMonitorSync && online ? (
+                  <Link className="btn btn-ghost btn-sm" to={ROUTES.syncMonitor}>
+                    {t('analytics.openSyncMonitor')}
+                  </Link>
+                ) : null}
+              </>
             ) : (
               <Badge tone="ok">{t('analytics.freshOk')}</Badge>
             )}
@@ -226,7 +236,20 @@ export function RoleDashboardScreen({ code, titleKey, offlineCapable }: RoleDash
                 <h2 className="ana-block__title">{block.title}</h2>
               </div>
               {block.unavailable ? (
-                <Banner tone="warn">
+                <Banner
+                  tone="warn"
+                  action={
+                    block.unavailable.reason === 'FORBIDDEN' ? (
+                      <LinkButton to={ROUTES.home} variant="tonal" size="sm">
+                        {t('analytics.backHome')}
+                      </LinkButton>
+                    ) : (
+                      <Button variant="tonal" size="sm" onClick={() => dashRead.retry()}>
+                        {t('analytics.refresh')}
+                      </Button>
+                    )
+                  }
+                >
                   {block.unavailable.reason === 'FORBIDDEN'
                     ? t('analytics.blockForbidden')
                     : t('analytics.blockError')}

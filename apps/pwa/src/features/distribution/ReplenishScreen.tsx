@@ -8,7 +8,14 @@
  */
 import { useId, useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { ActionBar, Button, PageHeader } from '../../components/ui/index.js';
+import {
+  ActionBar,
+  BlockerHint,
+  Button,
+  PageHeader,
+  type BlockerItem,
+} from '../../components/ui/index.js';
+import { ROUTES } from '../../app/screens.js';
 import { idGenerator } from '../../platform/composition.js';
 import { useOnline } from '../../platform/useOnline.js';
 import { useAuth } from '../auth/AuthContext.js';
@@ -101,6 +108,18 @@ export function ReplenishScreen() {
       <section className="sale">
         <PageHeader title={t('nav.screens.replenish')} />
         <p className="home-muted">{t('replenish.no_pos')}</p>
+        <BlockerHint
+          items={[
+            {
+              id: 'replenish-no-pos',
+              reason: 'Aucun point de vente n’est rattaché pour demander du stock.',
+              to: ROUTES.sync,
+              actionLabel: 'Synchroniser',
+              contactHint:
+                'Demandez à l’administrateur ou au Resp. distribution de rattacher votre profil à un point de vente.',
+            },
+          ]}
+        />
       </section>
     );
   }
@@ -178,6 +197,44 @@ export function ReplenishScreen() {
       }),
     });
   };
+
+  const replenishBlockers: BlockerItem[] = [];
+  if (sourceBlocked || sourceId === null) {
+    replenishBlockers.push({
+      id: 'replenish-source',
+      reason: sourceBlocked
+        ? 'Aucune source de réapprovisionnement n’est configurée pour ce point de vente.'
+        : 'Sélectionnez l’entrepôt ou magasin source.',
+      contactHint: sourceBlocked
+        ? 'Demandez à l’administrateur ou au Resp. distribution de configurer l’entrepôt source du PDV.'
+        : undefined,
+    });
+  }
+  if (filled.length === 0) {
+    replenishBlockers.push({
+      id: 'replenish-empty',
+      reason: 'Ajoutez au moins un produit à demander depuis l’entrepôt source.',
+    });
+  } else {
+    if (filled.some((row) => row.check.issue !== null)) {
+      replenishBlockers.push({
+        id: 'replenish-invalid',
+        reason: 'Vérifiez les quantités saisies sur les lignes signalées.',
+      });
+    }
+    if (duplicates.size > 0) {
+      replenishBlockers.push({
+        id: 'replenish-dup',
+        reason: 'Retirez les produits sélectionnés deux fois dans la demande.',
+      });
+    }
+    if (filled.some((row) => alreadyRequested(row.check.draft.productId))) {
+      replenishBlockers.push({
+        id: 'replenish-already',
+        reason: 'Un produit choisi fait déjà l’objet d’une demande en cours ci-dessous.',
+      });
+    }
+  }
 
   return (
     <section className="sale">
@@ -328,6 +385,7 @@ export function ReplenishScreen() {
             {t('sales.error_local_save')}
           </p>
         ) : null}
+        {!ready && !busy ? <BlockerHint items={replenishBlockers} /> : null}
         <ActionBar>
           <Button
             size="lg"

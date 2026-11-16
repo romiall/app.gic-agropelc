@@ -54,8 +54,8 @@
 
 ## 5. Appareils autorisés
 
-- Enrôlement → `PENDING` → approbation (AV-006) → `ACTIVE`.
-- Chaque requête porte `device_id` (dans le jeton). Le serveur vérifie la correspondance session ↔ appareil et le statut de l'appareil : un appareil bloqué, perdu ou retiré est refusé dès la requête suivante ; un appareil en attente lit, mais n'écrit pas (RC-02, AV-228, AV-282).
+- Par défaut (`identity.device_approval_required = false`, AV-557), un nouvel appareil identifié par un compte valide (login + mot de passe, puis PIN local) est enrôlé directement **`ACTIVE`** dès la connexion ; les utilisateurs peuvent travailler immédiatement sans attente d'approbation préalable. Si l'organisation active `identity.device_approval_required = true`, le parcours repasse en `PENDING` → approbation (AV-006) → `ACTIVE`.
+- Chaque requête porte `device_id` (dans le jeton). Le serveur vérifie la correspondance session ↔ appareil et le statut de l'appareil : un administrateur ou responsable habilité peut bloquer, déclarer perdu ou retirer tout appareil à tout moment (`identity.device.block`, `.declare_lost`, `.retire`), avec révocation immédiate des sessions et refus dès la requête suivante ; un appareil laissé `PENDING` lit, mais n'écrit pas (RC-02, AV-228, AV-282).
 - Le code court et l'identifiant d'appareil n'ont **aucune** valeur d'authentification : c'est la session qui authentifie.
 - Extension future (F-18) : clé asymétrique d'appareil (WebCrypto non exportable) pour signer les lots de commandes. Non retenue au MVP (complexité, faible gain tant que la session est vérifiée).
 

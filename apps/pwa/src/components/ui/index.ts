@@ -52,6 +52,7 @@ export {
 export { useToast } from './toast-context.js';
 export { ActionBar, BackLink, PageHeader, TabPanel, Tabs, type TabItem } from './Nav.js';
 export { ThemeSwitcher } from './ThemeSwitcher.js';
+export { BlockerHint, type BlockerHintProps, type BlockerItem } from './BlockerHint.js';
 export {
   THEME_PREFERENCES,
   initTheme,

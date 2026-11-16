@@ -23,6 +23,13 @@ export const FINANCE_HELP: readonly ScreenHelp[] = [
         { roles: ROLE_SETS.paymentRecord, to: ROUTES.collect },
       ),
     ],
+    ifBlocked: [
+      {
+        symptom: 'Aucune action d’encaissement n’est active ou les créances sont figées.',
+        fix: 'Vérifiez le réseau pour actualiser les montants et, si vous n’avez pas le droit d’encaissement, orientez le règlement vers le vendeur PDV ou la Finance.',
+        to: ROUTES.collect,
+      },
+    ],
   },
   {
     path: ROUTES.expenses,
@@ -51,6 +58,13 @@ export const FINANCE_HELP: readonly ScreenHelp[] = [
         { roles: ROLE_SETS.expenseApprove, online: true },
       ),
     ],
+    ifBlocked: [
+      {
+        symptom: 'La saisie d’une dépense est bloquée (caisse, justificatif ou montant).',
+        fix: 'Si la dépense est payée en espèces par une caisse, vérifiez que la caisse est ouverte ; joignez la photo du justificatif si la politique l’exige, ou choisissez « À payer par la Finance ».',
+        to: ROUTES.cash,
+      },
+    ],
   },
   {
     path: ROUTES.supplierInvoices,
@@ -71,6 +85,13 @@ export const FINANCE_HELP: readonly ScreenHelp[] = [
       act('read', 'Suivre les dettes', 'Lecture seule pour le responsable des achats.', {
         online: true,
       }),
+    ],
+    ifBlocked: [
+      {
+        symptom: 'La facture présente un écart de rapprochement ou ne peut pas être approuvée.',
+        fix: 'Comparez le bon de commande, la réception et la facture dans Rapprochement et vérifiez qu’un autre approbateur valide si vous l’avez saisie.',
+        to: ROUTES.orderMatching,
+      },
     ],
   },
   {
@@ -94,6 +115,13 @@ export const FINANCE_HELP: readonly ScreenHelp[] = [
         to: ROUTES.approvals,
       }),
     ],
+    ifBlocked: [
+      {
+        symptom: 'Le paiement dépasse le solde ou reste en attente.',
+        fix: 'Vérifiez que la facture est approuvée ; au-dessus du seuil configuré, le décaissement attend la validation de la Direction dans Validations.',
+        to: ROUTES.approvals,
+      },
+    ],
   },
   {
     path: ROUTES.treasury,
@@ -115,6 +143,12 @@ export const FINANCE_HELP: readonly ScreenHelp[] = [
         online: true,
       }),
     ],
+    ifBlocked: [
+      {
+        symptom: 'Un écart de caisse ou de remise bloque la clôture.',
+        fix: 'Contrôlez le comptage déclaré avec le détenteur de la caisse, puis validez ou imputez l’écart avec un motif explicite.',
+      },
+    ],
   },
   {
     path: ROUTES.costsMargins,
@@ -129,6 +163,13 @@ export const FINANCE_HELP: readonly ScreenHelp[] = [
         roles: ROLE_SETS.lotSheet,
         to: ROUTES.lotSheet,
       }),
+    ],
+    ifBlocked: [
+      {
+        symptom: 'Les montants ne s’affichent pas ou affichent zéro.',
+        fix: 'Cet écran exige le réseau et le droit de valorisation. Rapprochez-vous de la Finance ou vérifiez que les réceptions ont bien un prix unitaire.',
+        to: ROUTES.sync,
+      },
     ],
   },
 ];

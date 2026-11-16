@@ -10,6 +10,7 @@ import { useTranslation } from 'react-i18next';
 import { newPasswordProblem, PASSWORD_MAX_LENGTH } from '@gic/domain';
 import { Banner, Button, Checkbox, Field, Input } from '../../components/ui/index.js';
 import { AuthLayout } from './AuthLayout.js';
+import { AUTH_HELP } from '../help/content/auth.js';
 import { useAuth } from './AuthContext.js';
 
 export function PasswordChangeScreen() {
@@ -43,7 +44,11 @@ export function PasswordChangeScreen() {
   const error =
     localError ?? (serverError ? t(`auth.password_change_error.${serverError}`) : undefined);
   return (
-    <AuthLayout title={t('auth.password_change_title')} subtitle={t('auth.password_change_help')}>
+    <AuthLayout
+      title={t('auth.password_change_title')}
+      subtitle={t('auth.password_change_help')}
+      help={AUTH_HELP.passwordChange}
+    >
       <form className="auth-form stack" onSubmit={(event) => void onSubmit(event)}>
         <Field label={t('auth.password_change_current')}>
           {(control) => (

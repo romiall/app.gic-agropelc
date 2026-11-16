@@ -33,6 +33,24 @@ export const SALES_HELP: readonly ScreenHelp[] = [
         'Pour un client autorisé au crédit, dans son plafond : la vente crée une créance.',
       ),
     ],
+    ifBlocked: [
+      {
+        symptom:
+          'La caisse doit être ouverte avant de vendre ou aucun emplacement de stock n’est disponible.',
+        fix: 'Ouvrez la caisse du point de vente si votre site l’exige, ou demandez un réapprovisionnement / transfert au magasinier.',
+        to: ROUTES.cash,
+      },
+      {
+        symptom: 'Le produit sélectionné a un stock insuffisant ou est absent de l’emplacement.',
+        fix: 'Demandez un réapprovisionnement vers votre point de vente ou attribuez un quota avant la vente.',
+        to: ROUTES.replenish,
+      },
+      {
+        symptom: 'La vente à crédit est refusée pour ce client.',
+        fix: 'Encaissez au comptant sur cette vente, ou demandez au Responsable commercial ou à la Direction d’autoriser le crédit ou d’encaisser les retards.',
+        to: ROUTES.collect,
+      },
+    ],
     next: [
       go('Détail de la vente', ROUTES.sales, 'reçu, impression, annulation'),
       go('Encaisser', ROUTES.collect, 'pour régler plus tard une créance'),
@@ -83,6 +101,18 @@ export const SALES_HELP: readonly ScreenHelp[] = [
         'Passer une commande',
         'À son application, le serveur vend le disponible et laisse le reste en attente de stock.',
       ),
+    ],
+    ifBlocked: [
+      {
+        symptom:
+          'Aucun client n’est sélectionné ou aucun emplacement de préparation n’est disponible.',
+        fix: 'Créez d’abord le prospect/client dans le portefeuille si besoin, puis choisissez un client et un site actif.',
+        to: ROUTES.newProspect,
+      },
+      {
+        symptom: 'La remise souhaitée dépasse votre plafond.',
+        fix: 'Enregistrez au tarif du catalogue ou demandez au Responsable commercial / Direction de valider l’exception.',
+      },
     ],
     next: [go('Commandes', ROUTES.orders, 'suivre les livraisons')],
   },
@@ -146,6 +176,13 @@ export const SALES_HELP: readonly ScreenHelp[] = [
         to: ROUTES.collect,
       }),
     ],
+    ifBlocked: [
+      {
+        symptom: 'La livraison est refusée par le serveur parce que la commande n’est pas soldée.',
+        fix: 'Encaissez d’abord le reste dû sur le compte client (ou faites activer le crédit client par le Responsable commercial / Direction), puis relancez la livraison.',
+        to: ROUTES.collect,
+      },
+    ],
   },
   {
     path: ROUTES.collect,
@@ -158,6 +195,13 @@ export const SALES_HELP: readonly ScreenHelp[] = [
         'Encaisser',
         'Possible sans réseau ; l’écran montre l’aperçu de l’affectation avant l’envoi.',
       ),
+    ],
+    ifBlocked: [
+      {
+        symptom: 'Aucun compte de réception n’apparaît ou le mode de paiement est bloqué.',
+        fix: 'Pour un paiement en espèces sur point de vente, ouvrez d’abord votre caisse. Pour Mobile Money ou banque, demandez à la Finance ou à l’Administrateur de déclarer le compte.',
+        to: ROUTES.cash,
+      },
     ],
     next: [go('Créances', ROUTES.receivables, 'voir ce qui reste dû')],
   },
@@ -174,6 +218,13 @@ export const SALES_HELP: readonly ScreenHelp[] = [
         'Comptez l’espèce ; le serveur calcule l’attendu et l’écart.',
       ),
     ],
+    ifBlocked: [
+      {
+        symptom: 'Impossible d’ouvrir une nouvelle caisse sur ce point de vente.',
+        fix: 'Une caisse précédente est peut-être encore ouverte ou en attente de validation : clôturez la session active ou demandez à la Finance de vérifier dans Trésorerie.',
+        to: ROUTES.treasury,
+      },
+    ],
     next: [go('Remises de fonds', ROUTES.cashTransfers, 'remettre l’espèce à la Finance')],
   },
   {
@@ -189,6 +240,13 @@ export const SALES_HELP: readonly ScreenHelp[] = [
         'Tant qu’elle n’est pas reçue ; motif obligatoire.',
       ),
       act('create', 'Recevoir une remise', 'Montant reçu ; un écart est signalé à la Finance.'),
+    ],
+    ifBlocked: [
+      {
+        symptom: 'Aucune caisse source ou destination disponible pour la remise.',
+        fix: 'Vérifiez que votre caisse a été ouverte au moins une fois et que le compte Finance destinataire existe. Sinon contactez l’Administrateur ou la Finance.',
+        to: ROUTES.cash,
+      },
     ],
   },
   {
@@ -223,6 +281,13 @@ export const SALES_HELP: readonly ScreenHelp[] = [
         'Produits et quantités ; le magasinier l’expédie ou la refuse.',
       ),
       act('cancel', 'Annuler ma demande', 'Tant qu’elle n’est pas expédiée.'),
+    ],
+    ifBlocked: [
+      {
+        symptom: 'Aucun point de vente ni produit vendable n’apparaît pour demander du stock.',
+        fix: 'Vérifiez auprès de l’Administrateur que votre point de vente est rattaché à un magasin source dans Organisation et que les produits sont marqués vendables au catalogue.',
+        to: ROUTES.organization,
+      },
     ],
   },
   {

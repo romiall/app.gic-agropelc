@@ -62,9 +62,9 @@ describe('POST /api/v1/auth/* (P0-09)', () => {
     await closeTestDb();
   });
 
-  it('connexion réussie : jeton émis, appareil neuf enrôlé PENDING (§5, BR-ADM-005)', async () => {
+  it('connexion réussie : jeton émis, appareil neuf enrôlé ACTIVE par défaut (AV-557)', async () => {
     const phone = await freshPhone();
-    await createLoginableUser(phone);
+    const userId = await createLoginableUser(phone);
     const deviceId = freshUuid();
 
     const response = await app.inject({
@@ -77,16 +77,17 @@ describe('POST /api/v1/auth/* (P0-09)', () => {
     const body = response.json();
     expect(typeof body.access_token).toBe('string');
     expect(typeof body.refresh_token).toBe('string');
-    expect(body.device_status).toBe('PENDING');
+    expect(body.device_status).toBe('ACTIVE');
     expect(body.must_change_password).toBe(false);
 
     const device = await db
       .selectFrom('identity_devices')
-      .select(['status', 'short_code'])
+      .select(['status', 'short_code', 'approved_by'])
       .where('id', '=', toBin(deviceId))
       .executeTakeFirstOrThrow();
-    expect(device.status).toBe('PENDING');
-    // MP-06 : le code court est rendu, pour l'afficher pendant l'attente d'approbation.
+    expect(device.status).toBe('ACTIVE');
+    expect(device.approved_by?.equals(toBin(userId))).toBe(true);
+    // Code court conservé pour identifier l'appareil côté supervision et administration.
     expect(body.device_short_code).toBe(device.short_code);
     expect(body.device_short_code).toMatch(/^[A-Z0-9]{4}$/);
     // Connexion suivante sur le même appareil : même code.

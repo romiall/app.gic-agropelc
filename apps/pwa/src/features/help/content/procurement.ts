@@ -30,6 +30,13 @@ export const PROCUREMENT_HELP: readonly ScreenHelp[] = [
         },
       ),
     ],
+    ifBlocked: [
+      {
+        symptom: 'La demande reste bloquée en attente ou a été refusée.',
+        fix: 'Vérifiez l’état de validation auprès du Responsable achats et consultez son motif de refus dans la file des demandes.',
+        to: ROUTES.approvals,
+      },
+    ],
     next: [
       go('Bons de commande', ROUTES.purchaseOrders, 'ce que le responsable des achats en fait'),
     ],
@@ -52,6 +59,12 @@ export const PROCUREMENT_HELP: readonly ScreenHelp[] = [
         'Un fournisseur désactivé n’apparaît plus dans les nouveaux bons de commande ; son historique reste.',
         { online: true },
       ),
+    ],
+    ifBlocked: [
+      {
+        symptom: 'Le fournisseur cherché n’apparaît pas lors d’une commande ou d’une réception.',
+        fix: 'Vérifiez en ligne qu’il est créé et actif ici ; réactivez sa fiche si besoin.',
+      },
     ],
   },
   {
@@ -79,6 +92,13 @@ export const PROCUREMENT_HELP: readonly ScreenHelp[] = [
         'Annuler un bon, ou clore ce qui n’a pas été livré.',
         { online: true },
       ),
+    ],
+    ifBlocked: [
+      {
+        symptom: 'Le bon ne peut pas être marqué envoyé ou réceptionné sur le site.',
+        fix: 'Si le montant dépasse le seuil, attendez l’approbation de la Direction dans Validations ; s’il manque un produit ou fournisseur, créez-le d’abord.',
+        to: ROUTES.approvals,
+      },
     ],
     next: [
       go('Réceptions', ROUTES.purchaseReceipts, 'à la livraison, le magasinier réceptionne'),
@@ -111,6 +131,13 @@ export const PROCUREMENT_HELP: readonly ScreenHelp[] = [
           to: ROUTES.purchaseReceiptFree,
         },
       ),
+    ],
+    ifBlocked: [
+      {
+        symptom: 'Le bon de commande attendu n’apparaît pas sur votre site.',
+        fix: 'Vérifiez auprès des Achats que le bon est marqué « Envoyé » et destiné à votre site. Pour un achat comptant urgent (animaux, aliment), utilisez « Réception sans bon de commande ».',
+        to: ROUTES.purchaseReceiptFree,
+      },
     ],
     next: [
       go('Nouveau lot', ROUTES.lotSetup, 'pour faire entrer des animaux réceptionnés dans un lot'),
@@ -148,6 +175,13 @@ export const PROCUREMENT_HELP: readonly ScreenHelp[] = [
         'Fournisseur, produits, quantités, prix unitaires, emplacement de réception.',
       ),
     ],
+    ifBlocked: [
+      {
+        symptom: 'Le fournisseur, le produit ou le code lot fournisseur manque.',
+        fix: 'Faites créer le fournisseur par les Achats et le produit achetable dans le Catalogue par l’Administrateur ; le prix unitaire est obligatoire pour valoriser le stock.',
+        to: ROUTES.suppliers,
+      },
+    ],
     next: [
       go('Nouveau lot', ROUTES.lotSetup, 'pour faire entrer les animaux réceptionnés dans un lot'),
     ],
@@ -164,6 +198,13 @@ export const PROCUREMENT_HELP: readonly ScreenHelp[] = [
         'Les écarts entre quantités et montants sont signalés.',
         { online: true },
       ),
+    ],
+    ifBlocked: [
+      {
+        symptom: 'Un écart de quantité ou de montant empêche la validation de facture.',
+        fix: 'Ouvrez Factures fournisseurs pour contester ou ajuster avec le fournisseur, ou vérifiez s’il reste une réception non saisie.',
+        to: ROUTES.supplierInvoices,
+      },
     ],
     next: [
       go('Factures fournisseurs', ROUTES.supplierInvoices, 'pour traiter un écart de facture'),

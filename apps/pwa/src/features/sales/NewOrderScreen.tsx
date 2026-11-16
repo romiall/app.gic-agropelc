@@ -12,8 +12,8 @@
 import { useState } from 'react';
 import { Link, useSearchParams } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
-import { ActionBar, Button } from '../../components/ui/index.js';
-import { holdsAnyRole, ROLE_SETS, ROUTES } from '../../app/screens.js';
+import { ActionBar, BlockerHint, Button, type BlockerItem } from '../../components/ui/index.js';
+import { holdsAnyRole, ROLE_SETS, ROUTES, screensForRoles } from '../../app/screens.js';
 import { clock, idGenerator } from '../../platform/composition.js';
 import { useOnline } from '../../platform/useOnline.js';
 import { useAuth } from '../auth/AuthContext.js';
@@ -431,6 +431,64 @@ export function NewOrderScreen() {
         <p className="alert alert-error" role="alert">
           {t('sales.error_local_save')}
         </p>
+      ) : null}
+      {!ready && !busy ? (
+        <BlockerHint
+          items={(() => {
+            const accessible = new Set(screensForRoles(roles ?? []).map((s) => s.path));
+            const items: BlockerItem[] = [];
+            if (customer === undefined) {
+              items.push({
+                id: 'order-no-customer',
+                reason: 'Sélectionnez d’abord un client pour enregistrer une commande.',
+                to: accessible.has(ROUTES.newProspect) ? ROUTES.newProspect : undefined,
+                actionLabel: 'Nouveau prospect',
+              });
+            }
+            if (location === undefined) {
+              items.push({
+                id: 'order-no-location',
+                reason: 'Aucun emplacement de préparation n’est disponible sur cet appareil.',
+                to: ROUTES.sync,
+                actionLabel: 'Synchroniser',
+                contactHint:
+                  'Si aucun emplacement n’apparaît après synchronisation, contactez l’administrateur.',
+              });
+            }
+            if (computed.length === 0) {
+              items.push({
+                id: 'order-no-lines',
+                reason: 'Ajoutez au moins un article à la commande.',
+              });
+            } else if (computed.some((line) => line.issue !== null)) {
+              items.push({
+                id: 'order-line-issue',
+                reason: 'Corrigez la quantité ou le tarif sur les articles signalés.',
+                to: accessible.has(ROUTES.priceRules) ? ROUTES.priceRules : undefined,
+                actionLabel: 'Voir les tarifs',
+              });
+            }
+            if (
+              withAdvance &&
+              advance !== null &&
+              advance > 0 &&
+              method?.default_account_type === CASH_METHOD_ACCOUNT_TYPE &&
+              cashPaymentBlocked(cashSession, online)
+            ) {
+              items.push({
+                id: 'order-cash-blocked',
+                reason:
+                  'Une session de caisse ouverte est requise pour encaisser l’acompte en espèces.',
+                to: accessible.has(ROUTES.cash) ? ROUTES.cash : undefined,
+                actionLabel: 'Ouvrir ma caisse',
+                contactHint: accessible.has(ROUTES.cash)
+                  ? undefined
+                  : 'Demandez à la caisse ou au responsable PDV d’ouvrir la session de caisse.',
+              });
+            }
+            return items;
+          })()}
+        />
       ) : null}
 
       <ActionBar

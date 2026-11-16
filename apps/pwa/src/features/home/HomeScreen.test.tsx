@@ -128,17 +128,51 @@ describe('HomeScreen (ECR-ADM-03)', () => {
     expect(request).toHaveBeenCalledWith({}, '/api/v1/home', { method: 'GET' });
   });
 
-  it('signaux : la gravité est écrite en toutes lettres, l’action sans écran est « bientôt »', async () => {
-    request.mockResolvedValue({ ok: true, data: homeResponse() });
+  it('signaux : la gravité est écrite en toutes lettres, lien direct quand connu, « bientôt » sinon', async () => {
+    request.mockResolvedValue({
+      ok: true,
+      data: homeResponse({
+        signals: [
+          {
+            code: 'STOCK_OUT',
+            severity: 'CRITICAL',
+            title: '2 produits en rupture',
+            detail: 'Disponible nul : réapprovisionner.',
+            count: 2,
+            action: { label: 'Voir le stock', route: null },
+          },
+          {
+            code: 'SIGNAL_INCONNU',
+            severity: 'WARNING',
+            title: '1 suivi à venir',
+            detail: null,
+            count: 1,
+            action: { label: 'Ouvrir plus tard', route: null },
+          },
+          {
+            code: 'OVERDUE_RECEIVABLE',
+            severity: 'WARNING',
+            title: '1 créance en retard : 45 000 F CFA',
+            detail: null,
+            count: 1,
+            action: { label: 'Synchronisation', route: '/synchronisation' },
+          },
+        ],
+      }),
+    });
     renderHome();
     const list = await screen.findByRole('region', { name: 'À traiter en priorité' });
     const items = within(list).getAllByRole('listitem');
-    expect(items).toHaveLength(2);
+    expect(items).toHaveLength(3);
     expect(within(items[0]!).getByText('Urgent')).toBeInTheDocument();
     expect(within(items[0]!).getByText('2 produits en rupture')).toBeInTheDocument();
-    expect(within(items[0]!).getByText('Voir le stock · bientôt')).toBeInTheDocument();
-    expect(within(items[1]!).getByText('À surveiller')).toBeInTheDocument();
-    expect(within(items[1]!).getByRole('link', { name: 'Synchronisation' })).toHaveAttribute(
+    expect(within(items[0]!).getByRole('link', { name: 'Voir le stock' })).toHaveAttribute(
+      'href',
+      '/stock?alertes=1',
+    );
+    expect(within(items[1]!).getByText('Ouvrir plus tard · bientôt')).toBeInTheDocument();
+    expect(within(items[2]!).getByText('À surveiller')).toBeInTheDocument();
+    expect(within(items[2]!).getByRole('link', { name: 'Synchronisation' })).toHaveAttribute(
       'href',
       '/synchronisation',
     );
@@ -148,6 +182,7 @@ describe('HomeScreen (ECR-ADM-03)', () => {
     request.mockResolvedValue({
       ok: true,
       data: homeResponse({
+        user: { fullName: 'Awa Mbarga', roles: ['ADMIN'] },
         signals: [
           {
             code: 'DEVICES_PENDING',

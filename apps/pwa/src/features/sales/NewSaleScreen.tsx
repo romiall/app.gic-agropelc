@@ -17,8 +17,8 @@ import { useState } from 'react';
 import { Link, useSearchParams } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
 import { creditCheck, xaf } from '@gic/domain';
-import { ActionBar, Button } from '../../components/ui/index.js';
-import { holdsAnyRole, ROLE_SETS, ROUTES } from '../../app/screens.js';
+import { ActionBar, BlockerHint, Button, type BlockerItem } from '../../components/ui/index.js';
+import { holdsAnyRole, ROLE_SETS, ROUTES, screensForRoles } from '../../app/screens.js';
 import { clock, idGenerator } from '../../platform/composition.js';
 import { useGeolocation } from '../../platform/useGeolocation.js';
 import { useOnline } from '../../platform/useOnline.js';
@@ -138,6 +138,18 @@ export function NewSaleScreen() {
       <section className="sale">
         <h1>{t('nav.screens.new_sale')}</h1>
         <p className="alert alert-error">{t('sales.no_location')}</p>
+        <BlockerHint
+          items={[
+            {
+              id: 'sale-no-location',
+              reason: 'Aucun point de vente ou emplacement actif n’est rattaché sur cet appareil.',
+              to: ROUTES.sync,
+              actionLabel: 'Synchroniser',
+              contactHint:
+                'Si aucun point de vente n’apparaît après synchronisation, contactez votre responsable ou l’administrateur.',
+            },
+          ]}
+        />
       </section>
     );
   }
@@ -551,6 +563,76 @@ export function NewSaleScreen() {
         <p className="alert alert-error" role="alert">
           {t('sales.error_local_save')}
         </p>
+      ) : null}
+      {!ready && !busy ? (
+        <BlockerHint
+          items={(() => {
+            const accessible = new Set(screensForRoles(roles ?? []).map((s) => s.path));
+            const items: BlockerItem[] = [];
+            if (customerMissing) {
+              items.push({
+                id: 'sale-customer-missing',
+                reason: 'Le client sélectionné n’est plus présent sur cet appareil.',
+                to: accessible.has(ROUTES.newProspect) ? ROUTES.newProspect : ROUTES.sync,
+                actionLabel: accessible.has(ROUTES.newProspect)
+                  ? 'Créer / choisir client'
+                  : 'Synchroniser',
+              });
+            }
+            if (computed.length === 0) {
+              items.push({
+                id: 'sale-no-lines',
+                reason: 'Ajoutez au moins un article à la vente.',
+              });
+            } else if (computed.some((line) => line.issue !== null)) {
+              items.push({
+                id: 'sale-line-issue',
+                reason: 'Corrigez la quantité ou le tarif sur les articles signalés.',
+                to: accessible.has(ROUTES.priceRules) ? ROUTES.priceRules : undefined,
+                actionLabel: 'Voir les tarifs',
+              });
+            }
+            if (blocks.length > 0) {
+              items.push({
+                id: 'sale-stock-blocked',
+                reason: 'Le stock disponible ou votre quota est insuffisant sur cet emplacement.',
+                to: accessible.has(ROUTES.replenish)
+                  ? ROUTES.replenish
+                  : accessible.has(ROUTES.stock)
+                    ? ROUTES.stock
+                    : undefined,
+                actionLabel: accessible.has(ROUTES.replenish)
+                  ? 'Demander du réapprovisionnement'
+                  : 'Consulter le stock',
+                contactHint:
+                  'Demandé hors quota : contactez votre magasinier ou responsable distribution.',
+              });
+            }
+            if (
+              amount !== null &&
+              amount > 0 &&
+              method?.default_account_type === CASH_METHOD_ACCOUNT_TYPE &&
+              cashPaymentBlocked(cashSession, online)
+            ) {
+              items.push({
+                id: 'sale-cash-blocked',
+                reason: 'Ouvrez la session de caisse du jour pour encaisser en espèces.',
+                to: accessible.has(ROUTES.cash) ? ROUTES.cash : undefined,
+                actionLabel: 'Ouvrir ma caisse',
+                contactHint: accessible.has(ROUTES.cash)
+                  ? undefined
+                  : 'Demandez au responsable PDV d’ouvrir la caisse.',
+              });
+            }
+            if (items.length === 0 && paymentErrors.length > 0) {
+              items.push({
+                id: 'sale-payment-invalid',
+                reason: 'Complétez ou corrigez le règlement avant de valider la vente.',
+              });
+            }
+            return items;
+          })()}
+        />
       ) : null}
 
       <ActionBar

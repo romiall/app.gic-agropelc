@@ -5,13 +5,13 @@
  * à partir des rôles mémorisés : il s'ouvre aussi hors ligne. Il décrit, il n'autorise rien : le serveur
  * revérifie chaque permission.
  */
-import { Link } from 'react-router-dom';
+import { Link, useInRouterContext } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
 import { Icon, LinkButton, Sheet } from '../../components/ui/index.js';
 import { ROUTES } from '../../app/screens.js';
 import { ActionLine } from './ActionLine.js';
-import { helpFor, viewOf } from './help-logic.js';
-import { roleLabel } from './help-types.js';
+import { canDo, helpFor, rolesOfScreen, viewOf } from './help-logic.js';
+import { roleLabel, type ScreenHelp } from './help-types.js';
 import './help.css';
 
 export interface HelpSheetProps {
@@ -20,11 +20,23 @@ export interface HelpSheetProps {
   readonly pathname: string;
   /** Rôles du profil connecté ; vide : jamais connus de l'appareil. */
   readonly roles: readonly string[];
+  /** Aide passée directement par un écran hors registre (ex. authentification). */
+  readonly helpOverride?: ScreenHelp;
+  /** Afficher le lien vers le guide complet (/aide). Fautif uniquement avant authentification. */
+  readonly showGuideLink?: boolean;
 }
 
-export function HelpSheet({ open, onClose, pathname, roles }: HelpSheetProps) {
+export function HelpSheet({
+  open,
+  onClose,
+  pathname,
+  roles,
+  helpOverride,
+  showGuideLink = true,
+}: HelpSheetProps) {
   const { t } = useTranslation();
-  const help = helpFor(pathname);
+  const inRouter = useInRouterContext();
+  const help = helpOverride ?? helpFor(pathname);
   const view = help ? viewOf(help, roles) : null;
   return (
     <Sheet
@@ -32,9 +44,11 @@ export function HelpSheet({ open, onClose, pathname, roles }: HelpSheetProps) {
       onClose={onClose}
       title={help ? help.title : t('help.title')}
       footer={
-        <LinkButton to={ROUTES.help} variant="tonal" icon="help">
-          {t('help.open_guide')}
-        </LinkButton>
+        showGuideLink && inRouter ? (
+          <LinkButton to={ROUTES.help} variant="tonal" icon="help">
+            {t('help.open_guide')}
+          </LinkButton>
+        ) : undefined
       }
     >
       {help && view ? (
@@ -86,6 +100,29 @@ export function HelpSheet({ open, onClose, pathname, roles }: HelpSheetProps) {
                     ) : null}
                   </li>
                 ))}
+              </ul>
+            </section>
+          ) : null}
+          {help.ifBlocked && help.ifBlocked.length > 0 ? (
+            <section aria-labelledby="help-blocked">
+              <h3 id="help-blocked">{t('help.if_blocked')}</h3>
+              <ul className="help-blockers">
+                {help.ifBlocked.map((blocker) => {
+                  const targetHelp = blocker.to ? helpFor(blocker.to) : undefined;
+                  const targetAccessible =
+                    blocker.to && targetHelp ? canDo(rolesOfScreen(targetHelp), roles) : false;
+                  return (
+                    <li key={blocker.symptom} className="help-blocker">
+                      <strong className="help-blocker-symptom">{blocker.symptom}</strong>
+                      <span className="help-blocker-fix">{blocker.fix}</span>
+                      {inRouter && blocker.to && !blocker.to.includes(':') && targetAccessible ? (
+                        <Link className="help-link" to={blocker.to} onClick={onClose}>
+                          {t('help.go')} → {targetHelp?.title ?? blocker.to}
+                        </Link>
+                      ) : null}
+                    </li>
+                  );
+                })}
               </ul>
             </section>
           ) : null}

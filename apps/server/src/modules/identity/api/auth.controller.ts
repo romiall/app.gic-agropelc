@@ -223,18 +223,26 @@ export class AuthController {
       identifierScope(user.phone),
       ...(user.email ? [identifierScope(user.email)] : []),
     ];
-    // AV-296 (b) : réglage global `identity.device_bound_to_enroller` (faux par défaut).
-    const boundToEnroller =
-      (await currentSettingValue(this.db, {
+    // AV-296 (b) et AV-557 : réglages globaux d'enrôlement (faux par défaut).
+    const [boundToEnroller, approvalRequired] = await Promise.all([
+      currentSettingValue(this.db, {
         key: 'identity.device_bound_to_enroller',
         scopeType: 'GLOBAL',
         scopeId: null,
         at: now,
-      })) === true;
+      }).then((v) => v === true),
+      currentSettingValue(this.db, {
+        key: 'identity.device_approval_required',
+        scopeType: 'GLOBAL',
+        scopeId: null,
+        at: now,
+      }).then((v) => v === true),
+    ]);
     const deviceResult = await this.db.transaction().execute((trx) =>
       findOrEnrollDevice(trx, {
         deviceId,
         enrolledByUserId: userId,
+        approvalRequired,
         boundToEnroller,
         now,
         ...(deviceLabel !== undefined ? { label: deviceLabel } : {}),

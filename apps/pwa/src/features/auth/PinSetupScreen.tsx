@@ -8,6 +8,7 @@ import { useTranslation } from 'react-i18next';
 import { Banner, Button, Field, Input } from '../../components/ui/index.js';
 import { isValidPin } from '../../storage/crypto.js';
 import { AuthLayout } from './AuthLayout.js';
+import { AUTH_HELP } from '../help/content/auth.js';
 import { useAuth } from './AuthContext.js';
 
 export function PinSetupScreen() {
@@ -38,7 +39,11 @@ export function PinSetupScreen() {
   };
 
   return (
-    <AuthLayout title={t('auth.pin_setup_title')} subtitle={t('auth.pin_setup_help')}>
+    <AuthLayout
+      title={t('auth.pin_setup_title')}
+      subtitle={t('auth.pin_setup_help')}
+      help={AUTH_HELP.pinSetup}
+    >
       <form className="auth-form stack" onSubmit={(event) => void onSubmit(event)}>
         <Field label={t('auth.pin_label')}>
           {(control) => (

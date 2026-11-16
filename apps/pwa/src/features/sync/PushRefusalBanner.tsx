@@ -7,7 +7,8 @@
  */
 import { useLiveQuery } from 'dexie-react-hooks';
 import { useTranslation } from 'react-i18next';
-import { Banner } from '../../components/ui/index.js';
+import { ROUTES } from '../../app/screens.js';
+import { Banner, LinkButton } from '../../components/ui/index.js';
 import { getDb } from '../../storage/db.js';
 
 export function PushRefusalBanner() {
@@ -19,7 +20,15 @@ export function PushRefusalBanner() {
   if (!refusal) return null;
   const code = refusal.code ?? `HTTP ${refusal.status}`;
   return (
-    <Banner tone="bad" role="alert">
+    <Banner
+      tone="bad"
+      role="alert"
+      action={
+        <LinkButton to={ROUTES.sync} variant="tonal" size="sm">
+          {t('sync.open_sync')}
+        </LinkButton>
+      }
+    >
       {refusal.correlation_id
         ? t('sync.push_refused', { code, reference: refusal.correlation_id })
         : t('sync.push_refused_no_ref', { code })}

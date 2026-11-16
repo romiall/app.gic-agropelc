@@ -5,7 +5,7 @@
  * que s'il le demande (`type="submit"`).
  */
 import type { ComponentPropsWithRef } from 'react';
-import { Link, type LinkProps } from 'react-router-dom';
+import { Link, useInRouterContext, type LinkProps } from 'react-router-dom';
 import { cx } from './cx.js';
 import { Icon, type IconName } from './icons.js';
 
@@ -93,13 +93,30 @@ export function LinkButton({
   iconEnd,
   className,
   children,
+  to,
   ...rest
 }: LinkButtonProps) {
-  return (
-    <Link className={look({ variant, size, block, className })} {...rest}>
+  const inRouter = useInRouterContext();
+  const classes = look({ variant, size, block, className });
+  const inner = (
+    <>
       {icon ? <Icon name={icon} size={18} /> : null}
       {children}
       {iconEnd ? <Icon name={iconEnd} size={18} /> : null}
+    </>
+  );
+  if (!inRouter) {
+    const href =
+      typeof to === 'string' ? to : `${to.pathname ?? ''}${to.search ?? ''}${to.hash ?? ''}`;
+    return (
+      <a className={classes} href={href || '#'}>
+        {inner}
+      </a>
+    );
+  }
+  return (
+    <Link className={classes} to={to} {...rest}>
+      {inner}
     </Link>
   );
 }

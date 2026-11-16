@@ -4,10 +4,13 @@ import userEvent from '@testing-library/user-event';
 import { MemoryRouter } from 'react-router-dom';
 import { getDb } from '../../storage/db.js';
 import { authorizedRequest } from '../../sync/api-client.js';
+import { ALERT_CATALOG, ALERT_TYPES } from '@gic/domain';
+import { holdsAnyRole, SCREENS } from '../../app/screens.js';
 import { AlertsNotificationsScreen } from './AlertsNotificationsScreen.js';
 import { NotePublishScreen, NotesScreen } from './NotesScreen.js';
 import {
   alertsListPath,
+  repairLinkForAlert,
   buildAlertAckPayload,
   buildAlertDismissPayload,
   buildAlertResolvePayload,
@@ -297,5 +300,67 @@ describe('Communication & Alertes (ECR-NOT-01 à 03)', () => {
       </MemoryRouter>,
     );
     expect(screen.getByText(/Publier une note de direction/i)).toBeTruthy();
+  });
+
+  it('fournit un lien de réparation autorisé pour les 37 types d’alerte et toutes les notifications', () => {
+    for (const alertType of ALERT_TYPES) {
+      const def = ALERT_CATALOG[alertType];
+      const candidateRoles = def.recipientRoles.length > 0 ? def.recipientRoles : ['ADMIN'];
+      for (const role of candidateRoles) {
+        const route = repairLinkForAlert(
+          {
+            alertType,
+            actionScreen: def.actionScreen,
+            subjectType: def.subjectType,
+            subjectId: '01950000-0000-7000-8000-000000000001',
+            message: 'Anomalie détectée',
+            payload: {},
+          },
+          [role],
+        );
+        expect(route, `${alertType} pour ${role}`).not.toBeNull();
+        const basePath = route!.split('?')[0]!;
+        const parentPath = basePath.replace(/\/src-1$|\/01950000-[0-9a-f-]+$/i, '');
+        const matched = SCREENS.find((s) => s.path === basePath || s.path === parentPath);
+        expect(matched, `Route inconnue ${basePath} pour ${alertType}`).toBeDefined();
+        if (matched && matched.roles !== 'ALL') {
+          expect(
+            holdsAnyRole([role], matched.roles),
+            `Route ${basePath} interdite pour ${role} (${alertType})`,
+          ).toBe(true);
+        }
+      }
+    }
+
+    const baseNotif = {
+      id: 'notif-1',
+      kind: 'DIRECT' as const,
+      title: 'Événement',
+      body: 'Détail',
+      link: null,
+      noteId: null,
+      alertId: null,
+      sourceType: null,
+      sourceId: 'src-1',
+      channel: 'IN_APP' as const,
+      deliveredAt: '2026-10-15T08:00:00.000Z',
+      readAt: null,
+      createdAt: '2026-10-15T08:00:00.000Z',
+    };
+    expect(
+      routeOfNotification({ ...baseNotif, kind: 'ALERT', alertId: 'al-1', sourceType: 'ALERT' }),
+    ).toBe('/alertes?alerte=al-1');
+    expect(routeOfNotification({ ...baseNotif, sourceType: 'DEVICE' }, ['ADMIN'])).toBe(
+      '/administration/appareils?statut=PENDING',
+    );
+    expect(
+      routeOfNotification(
+        { ...baseNotif, sourceType: 'STOCK_TRANSFER', body: 'Transfert à expédier' },
+        ['MAGASINIER'],
+      ),
+    ).toBe('/stock/transferts/src-1');
+    expect(
+      routeOfNotification({ ...baseNotif, sourceType: 'APPROVAL_REQUEST' }, ['COMMERCIAL_TERRAIN']),
+    ).toBe('/commandes');
   });
 });

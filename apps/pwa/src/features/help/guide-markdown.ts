@@ -71,6 +71,16 @@ function pageSection(page: ScreenHelp, level: string): string[] {
     lines.push('**Avant de commencer**', '', ...page.before.map((line) => `- ${line}`), '');
   }
   lines.push(...actionsTable(page, roles), '');
+  if (page.ifBlocked && page.ifBlocked.length > 0) {
+    lines.push(
+      '**En cas de blocage ou de restriction**',
+      '',
+      ...page.ifBlocked.map((b) =>
+        b.to ? `- **${b.symptom}** : ${b.fix} (\`${b.to}\`)` : `- **${b.symptom}** : ${b.fix}`,
+      ),
+      '',
+    );
+  }
   if (page.next && page.next.length > 0) {
     lines.push(
       '**Ensuite**',
@@ -94,6 +104,17 @@ export function renderGuideMarkdown(): string {
     '- **Les droits dépendent du rôle** : un compte reçoit un ou plusieurs rôles ; un rôle de terrain (responsable de ferme, magasinier, vendeur) est rattaché à un site. Une page ou un bouton absent veut dire « votre rôle ne porte pas cette fonction », pas « la fonction n’existe pas ».',
     '- **Rien ne se supprime** : on corrige par annulation motivée ; l’historique reste.',
     '- **Hors ligne** : la plupart des saisies du terrain restent sur le téléphone et partent au retour du réseau ; l’administration, la finance, l’analyse, la clôture d’un lot et les annulations demandent le réseau.',
+    '- **Connexion directe sans blocage préalable** : dès qu’un compte est créé par l’Administrateur, son mot de passe et son code PIN suffisent pour se connecter et synchroniser ; l’Administrateur supervise ensuite les appareils et peut bloquer ou retirer un téléphone à tout moment.',
+    '',
+    '### Ordre logique avant de démarrer sur le terrain',
+    '',
+    '| Étape | Ce qu’il faut avoir préparé | Qui le fait |',
+    '|---|---|---|',
+    '| 1. Socle | Créer les fermes, bâtiments, entrepôts, points de vente, zones et équipes | Administrateur |',
+    '| 2. Comptes | Créer les comptes utilisateurs avec leurs rôles et leur rattachement au site | Administrateur |',
+    '| 3. Offre | Créer les produits, unités de mesure et tarifs actifs (catalogue + règles tarifaires) | Administrateur / Resp. commercial |',
+    '| 4. Lots & Stock | Créer les lots (ou déclarer les reprises de lots en cours) et les stocks initiaux / seuils | Resp. production / Resp. ferme / Magasinier |',
+    '| 5. Opérations | Ouvrir sa session de terrain ou sa caisse si exigée, puis saisir les ventes, commandes, achats, pontes et transferts | Tous les profils opérationnels |',
     '',
     '### Les rôles',
     '',

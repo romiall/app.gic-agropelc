@@ -6,7 +6,7 @@
 import { useState } from 'react';
 import { useLiveQuery } from 'dexie-react-hooks';
 import { useTranslation } from 'react-i18next';
-import { Link } from 'react-router-dom';
+import { Link, useSearchParams } from 'react-router-dom';
 import type {
   AlertItem,
   AlertListResponse,
@@ -58,7 +58,7 @@ import {
   filterProjectedAlerts,
   fromProjectedNotifications,
   notificationsListPath,
-  routeOfActionScreen,
+  repairLinkForAlert,
   routeOfNotification,
   summarizeAlerts,
   type AlertSeverity,
@@ -89,8 +89,17 @@ export function AlertsNotificationsScreen() {
   const navigation = useRememberedNavigation(unlocked?.userId);
   const roles = navigation?.roles ?? [];
   const canManageRules = roles.some((r) => r === 'DIRECTION' || r === 'ADMIN');
+  const [searchParams, setSearchParams] = useSearchParams();
+  const initialTab = searchParams.get('onglet');
+  const focusedAlertId = searchParams.get('alerte')?.trim() || '';
 
-  const [tab, setTab] = useState<Tab>('alerts');
+  const [tab, setTab] = useState<Tab>(
+    initialTab === 'notifications'
+      ? 'notifications'
+      : initialTab === 'rules' && canManageRules
+        ? 'rules'
+        : 'alerts',
+  );
   const [statusFilter, setStatusFilter] = useState<'' | AlertStatus>('');
   const [severityFilter, setSeverityFilter] = useState<'' | AlertSeverity>('');
   const [unreadOnly, setUnreadOnly] = useState(false);
@@ -385,150 +394,181 @@ export function AlertsNotificationsScreen() {
             {t('comm.alerts.emptyHint')}
           </EmptyState>
         ) : (
-          <ul className="comm-list">
-            {alertItems.map((alert) => {
-              const actionRoute = routeOfActionScreen(alert.actionScreen);
-              const isActionOpen = activeAction?.alertId === alert.id;
-              const manualCloseAllowed = canManuallyCloseAlert(alert);
-              return (
-                <li
-                  key={alert.id}
-                  className={`comm-card${
-                    alert.severity === 'CRITICAL'
-                      ? ' comm-card--critical'
-                      : alert.severity === 'WARNING'
-                        ? ' comm-card--warning'
-                        : ''
-                  }`}
-                >
-                  <div className="comm-card__head">
-                    <h2 className="comm-card__title">{alert.title}</h2>
-                    <div className="comm-badges">
-                      <Badge tone={severityBadgeTone(alert.severity)}>
-                        {t(`comm.alerts.severity.${alert.severity}`)}
-                      </Badge>
-                      <Badge tone={statusBadgeTone(alert.status)}>
-                        {t(`comm.alerts.status.${alert.status}`)}
-                      </Badge>
-                      <Badge tone="muted">{t(`comm.alerts.nature.${alert.nature}`)}</Badge>
+          <>
+            {focusedAlertId ? (
+              <Banner
+                tone="info"
+                action={
+                  <Button
+                    variant="tonal"
+                    size="sm"
+                    onClick={() => {
+                      const next = new URLSearchParams(searchParams);
+                      next.delete('alerte');
+                      setSearchParams(next);
+                    }}
+                  >
+                    {t('comm.alerts.showAllAlerts')}
+                  </Button>
+                }
+              >
+                {t('comm.alerts.focusedAlertBanner')}
+              </Banner>
+            ) : null}
+            <ul className="comm-list">
+              {(focusedAlertId
+                ? alertItems.filter((item) => item.id === focusedAlertId).length > 0
+                  ? alertItems.filter((item) => item.id === focusedAlertId)
+                  : alertItems
+                : alertItems
+              ).map((alert) => {
+                const actionRoute = repairLinkForAlert(alert, roles);
+                const isActionOpen = activeAction?.alertId === alert.id;
+                const manualCloseAllowed = canManuallyCloseAlert(alert);
+                return (
+                  <li
+                    key={alert.id}
+                    className={`comm-card${
+                      alert.severity === 'CRITICAL'
+                        ? ' comm-card--critical'
+                        : alert.severity === 'WARNING'
+                          ? ' comm-card--warning'
+                          : ''
+                    }`}
+                  >
+                    <div className="comm-card__head">
+                      <h2 className="comm-card__title">{alert.title}</h2>
+                      <div className="comm-badges">
+                        <Badge tone={severityBadgeTone(alert.severity)}>
+                          {t(`comm.alerts.severity.${alert.severity}`)}
+                        </Badge>
+                        <Badge tone={statusBadgeTone(alert.status)}>
+                          {t(`comm.alerts.status.${alert.status}`)}
+                        </Badge>
+                        <Badge tone="muted">{t(`comm.alerts.nature.${alert.nature}`)}</Badge>
+                      </div>
                     </div>
-                  </div>
 
-                  {alert.message ? <p className="comm-card__body">{alert.message}</p> : null}
+                    {alert.message ? <p className="comm-card__body">{alert.message}</p> : null}
 
-                  <div className="comm-card__meta">
-                    <span>
-                      {t('comm.alerts.typeLabel')} : {alert.alertType}
-                    </span>
-                    {alert.lastDetectedAt ? (
-                      <span>{formatDateTime(alert.lastDetectedAt)}</span>
-                    ) : null}
-                  </div>
+                    <div className="comm-card__meta">
+                      <span>
+                        {t('comm.alerts.typeLabel')} : {alert.alertType}
+                      </span>
+                      {alert.lastDetectedAt ? (
+                        <span>{formatDateTime(alert.lastDetectedAt)}</span>
+                      ) : null}
+                    </div>
 
-                  <div className="comm-card__actions">
-                    {actionRoute ? (
-                      <Link className="btn btn-outline btn-sm" to={actionRoute}>
-                        {t('comm.alerts.openSourceScreen')}
-                      </Link>
-                    ) : null}
+                    <div className="comm-card__actions">
+                      {actionRoute ? (
+                        <Link className="btn btn-outline btn-sm" to={actionRoute}>
+                          {t('comm.alerts.openSourceScreen')}
+                        </Link>
+                      ) : null}
 
-                    {alert.status === 'OPEN' ? (
-                      <Button
-                        variant="tonal"
-                        size="sm"
-                        disabled={submittingId === alert.id}
-                        onClick={() => {
-                          setActiveAction({ alertId: alert.id, mode: 'ACK' });
-                          setActionText('');
-                        }}
-                      >
-                        {t('comm.alerts.acknowledgeAction')}
-                      </Button>
-                    ) : null}
-
-                    {manualCloseAllowed ? (
-                      <>
-                        <Button
-                          variant="outline"
-                          size="sm"
-                          disabled={!online || submittingId === alert.id}
-                          onClick={() => {
-                            setActiveAction({ alertId: alert.id, mode: 'RESOLVE' });
-                            setActionText('');
-                          }}
-                        >
-                          {t('comm.alerts.resolveAction')}
-                        </Button>
-                        <Button
-                          variant="ghost"
-                          size="sm"
-                          disabled={!online || submittingId === alert.id}
-                          onClick={() => {
-                            setActiveAction({ alertId: alert.id, mode: 'DISMISS' });
-                            setActionText('');
-                          }}
-                        >
-                          {t('comm.alerts.dismissAction')}
-                        </Button>
-                      </>
-                    ) : null}
-                  </div>
-
-                  {isActionOpen && activeAction ? (
-                    <div className="comm-form-panel">
-                      <Field
-                        label={
-                          activeAction.mode === 'ACK'
-                            ? t('comm.alerts.ackCommentLabel')
-                            : activeAction.mode === 'RESOLVE'
-                              ? t('comm.alerts.resolveCommentLabel')
-                              : t('comm.alerts.dismissReasonLabel')
-                        }
-                      >
-                        {(control) => (
-                          <Textarea
-                            {...control}
-                            rows={2}
-                            value={actionText}
-                            onChange={(e) => setActionText(e.target.value)}
-                          />
-                        )}
-                      </Field>
-                      <div className="comm-inline-actions">
+                      {alert.status === 'OPEN' ? (
                         <Button
                           variant="tonal"
                           size="sm"
-                          disabled={
-                            submittingId === alert.id ||
-                            (activeAction.mode !== 'ACK' && !actionText.trim())
-                          }
+                          disabled={submittingId === alert.id}
                           onClick={() => {
-                            if (activeAction.mode === 'ACK') {
-                              void handleAcknowledge(alert.id, actionText);
-                            } else {
-                              void handleResolveOrDismiss(alert.id, activeAction.mode, actionText);
-                            }
-                          }}
-                        >
-                          {t('comm.alerts.confirmAction')}
-                        </Button>
-                        <Button
-                          variant="ghost"
-                          size="sm"
-                          onClick={() => {
-                            setActiveAction(null);
+                            setActiveAction({ alertId: alert.id, mode: 'ACK' });
                             setActionText('');
                           }}
                         >
-                          {t('comm.cancel')}
+                          {t('comm.alerts.acknowledgeAction')}
                         </Button>
-                      </div>
+                      ) : null}
+
+                      {manualCloseAllowed ? (
+                        <>
+                          <Button
+                            variant="outline"
+                            size="sm"
+                            disabled={!online || submittingId === alert.id}
+                            onClick={() => {
+                              setActiveAction({ alertId: alert.id, mode: 'RESOLVE' });
+                              setActionText('');
+                            }}
+                          >
+                            {t('comm.alerts.resolveAction')}
+                          </Button>
+                          <Button
+                            variant="ghost"
+                            size="sm"
+                            disabled={!online || submittingId === alert.id}
+                            onClick={() => {
+                              setActiveAction({ alertId: alert.id, mode: 'DISMISS' });
+                              setActionText('');
+                            }}
+                          >
+                            {t('comm.alerts.dismissAction')}
+                          </Button>
+                        </>
+                      ) : null}
                     </div>
-                  ) : null}
-                </li>
-              );
-            })}
-          </ul>
+
+                    {isActionOpen && activeAction ? (
+                      <div className="comm-form-panel">
+                        <Field
+                          label={
+                            activeAction.mode === 'ACK'
+                              ? t('comm.alerts.ackCommentLabel')
+                              : activeAction.mode === 'RESOLVE'
+                                ? t('comm.alerts.resolveCommentLabel')
+                                : t('comm.alerts.dismissReasonLabel')
+                          }
+                        >
+                          {(control) => (
+                            <Textarea
+                              {...control}
+                              rows={2}
+                              value={actionText}
+                              onChange={(e) => setActionText(e.target.value)}
+                            />
+                          )}
+                        </Field>
+                        <div className="comm-inline-actions">
+                          <Button
+                            variant="tonal"
+                            size="sm"
+                            disabled={
+                              submittingId === alert.id ||
+                              (activeAction.mode !== 'ACK' && !actionText.trim())
+                            }
+                            onClick={() => {
+                              if (activeAction.mode === 'ACK') {
+                                void handleAcknowledge(alert.id, actionText);
+                              } else {
+                                void handleResolveOrDismiss(
+                                  alert.id,
+                                  activeAction.mode,
+                                  actionText,
+                                );
+                              }
+                            }}
+                          >
+                            {t('comm.alerts.confirmAction')}
+                          </Button>
+                          <Button
+                            variant="ghost"
+                            size="sm"
+                            onClick={() => {
+                              setActiveAction(null);
+                              setActionText('');
+                            }}
+                          >
+                            {t('comm.cancel')}
+                          </Button>
+                        </div>
+                      </div>
+                    ) : null}
+                  </li>
+                );
+              })}
+            </ul>
+          </>
         )}
       </TabPanel>
 
@@ -560,7 +600,7 @@ export function AlertsNotificationsScreen() {
         ) : (
           <ul className="comm-list">
             {notifItems.map((notif) => {
-              const targetRoute = routeOfNotification(notif);
+              const targetRoute = routeOfNotification(notif, roles);
               return (
                 <li
                   key={notif.id}

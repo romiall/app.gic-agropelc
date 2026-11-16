@@ -17,6 +17,8 @@ export const fr = {
     loading: 'Chargement…',
     optional: 'facultatif',
     notifications: 'Notifications',
+    blocker_title: 'Action impossible pour le moment :',
+    blocker_fix: 'Corriger',
     theme: {
       title: 'Apparence',
       light: 'Clair',
@@ -44,6 +46,8 @@ export const fr = {
     error_locked: 'Trop de tentatives : réessayez plus tard.',
     error_server_error: 'Le service est momentanément indisponible. Réessayez dans un instant.',
     error_session_expired: 'Connexion expirée : reconnectez-vous pour choisir votre mot de passe.',
+    error_unknown:
+      'Connexion impossible pour le moment. Vérifiez vos identifiants ou réessayez dans un instant.',
     password_change_title: 'Choisir votre mot de passe',
     password_change_help:
       'Votre mot de passe actuel est provisoire : remplacez-le par un mot de passe personnel, que vous serez seul à connaître.',
@@ -99,6 +103,7 @@ export const fr = {
     error_server_error: 'Le service est momentanément indisponible. Réessayez dans un instant.',
     signals_title: 'À traiter en priorité',
     signals_none: 'Rien d’urgent pour le moment.',
+    signal_open_fix: 'Voir et corriger',
     severity_critical: 'Urgent',
     severity_warning: 'À surveiller',
     severity_info: 'Information',
@@ -633,7 +638,7 @@ export const fr = {
     category_none: 'Aucune',
     issue: {
       NAME_REQUIRED: 'Indiquez le nom.',
-      PHONE_OR_POSITION_REQUIRED: 'Indiquez un téléphone ou relevez la position GPS (BR-CRM-002).',
+      PHONE_OR_POSITION_REQUIRED: 'Indiquez un téléphone ou relevez la position GPS.',
       PHONE_INVALID: 'Téléphone invalide.',
       ZONE_REQUIRED: 'Choisissez la zone.',
       SOURCE_REQUIRED: 'Choisissez l’origine du contact.',
@@ -1666,6 +1671,7 @@ export const fr = {
     reserved_hint:
       'Ces actions existent sur cette page mais demandent un autre rôle : demandez à l’administrateur de vous l’attribuer, ou à la personne qui l’a.',
     roles: 'Profils : {{roles}}',
+    if_blocked: 'En cas de blocage ou de restriction',
     next: 'Ensuite',
     screen_reserved:
       'Cette page est réservée à d’autres profils : votre compte ne la propose pas dans le menu.',
@@ -2840,6 +2846,10 @@ export const fr = {
     alerts_only: 'Seulement les produits sous le seuil ({{count}})',
     empty: 'Aucun produit en stock sur cet emplacement.',
     no_alert: 'Aucun produit sous le seuil.',
+    action_replenish: 'Demander un réapprovisionnement',
+    action_transfer: 'Envoyer du stock',
+    action_count: 'Ajuster par inventaire',
+    action_purchase: 'Demander un achat',
     actions_title: 'Opérations du stock',
     list_label: 'Soldes de l’emplacement',
     col_product: 'Produit',
@@ -2912,7 +2922,7 @@ export const fr = {
   },
   devices: {
     intro:
-      'Téléphones et tablettes de votre portée : approuvez un appareil neuf, bloquez ou retirez un appareil perdu ou inutilisé.',
+      'Téléphones et tablettes de votre portée : consultez les appareils connectés, rattachez-les à un site ou bloquez à tout moment un appareil perdu, volé ou non autorisé.',
     online_only: 'Écran en ligne seulement : reconnectez-vous pour gérer les appareils.',
     help_title: 'À quoi sert cet écran ?',
     denied: 'Lecture des appareils refusée : droit insuffisant.',
@@ -4544,6 +4554,9 @@ export const fr = {
     transfers_value: '{{count}} remise(s), {{amount}}',
     transfers_overdue: '{{count}} remise(s) non reçue(s) depuis plus de {{hours}} h : {{amount}}.',
     transfers_discrepancy: '{{count}} remise(s) en écart à trancher.',
+    open_treasury: 'Ouvrir la trésorerie',
+    open_cash: 'Ouvrir la caisse',
+    open_sync_monitor: 'Voir les appareils',
     site_label: 'Point de vente',
     all_sites: 'Tous les points de vente',
     not_reconciled: 'Écart de rapprochement sur au moins un produit : voir le détail ci-dessous.',
@@ -4859,6 +4872,10 @@ export const fr = {
     repeated_failure:
       'Le serveur renvoie cette opération sans l’appliquer ({{reason}}). Elle est réessayée automatiquement ; signalez-la à l’administrateur si cela dure.',
     screen_title: 'Synchronisation',
+    open_sync: 'Ouvrir la synchronisation',
+    open_sync_monitor: 'Superviser les appareils',
+    open_devices: 'Voir les appareils',
+    open_repairs: 'Voir les lots et réceptions',
     force_sync: 'Forcer la synchronisation',
     syncing: 'Synchronisation…',
     pending_operations: 'Opérations en attente',
@@ -5106,7 +5123,7 @@ export const fr = {
     photo_hint:
       'Recommandé : prenez en photo la souche ou le feuillet du carnet comme justificatif.',
     duplicate_warning:
-      'Numéro déjà saisi : cette référence existe déjà sur cet appareil. Le doublon sera signalé sans être rejeté (BR-SYN-007).',
+      'Numéro déjà saisi : cette référence existe déjà sur cet appareil. Le doublon sera signalé sans être rejeté.',
     gap_warning:
       'Saut détecté : la dernière pièce enregistrée était le n° {{last}}. Pièces manquantes : {{missing}}.',
     critical_delay_warning:
@@ -5831,6 +5848,8 @@ export const fr = {
       company_legal_representative: 'Représentant légal (non imprimé pour l’instant)',
       company_vat_regime: 'Régime de TVA coché sur la facture',
       company_vat_exemption_mention: 'Mention d’exonération imprimée sur la facture',
+      identity_device_approval_required:
+        'Exiger l’approbation d’un responsable avant qu’un nouvel appareil puisse synchroniser',
       identity_device_bound_to_enroller:
         'Lier un appareil non partagé à son premier compte (un autre compte y est refusé)',
     },
@@ -6224,7 +6243,9 @@ export const fr = {
       typeLabel: 'Type',
       emptyTitle: 'Aucune alerte à afficher',
       emptyHint: 'Aucune alerte ne correspond aux filtres sélectionnés.',
-      openSourceScreen: 'Ouvrir l’écran concerné',
+      openSourceScreen: 'Corriger dans l’écran concerné',
+      focusedAlertBanner: 'Alerte sélectionnée depuis une notification :',
+      showAllAlerts: 'Afficher toutes les alertes',
       acknowledgeAction: 'Prendre en compte',
       resolveAction: 'Résoudre',
       dismissAction: 'Écarter',
@@ -6343,6 +6364,8 @@ export const fr = {
     },
     computedAt: 'Calculé le {{date}}',
     staleDevices: '{{stale}} / {{total}} appareil(s) en retard de synchro',
+    openSyncMonitor: 'Voir le détail',
+    backHome: 'Retour à l’accueil',
     freshOk: 'Appareils à jour',
     onlineOnlyBanner: 'Cet écran nécessite une connexion en ligne pour interroger le serveur.',
     snapshotFallbackBanner:

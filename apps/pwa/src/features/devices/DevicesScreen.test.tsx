@@ -145,12 +145,18 @@ describe('Appareils (ECR-ADM-05)', () => {
     await getDb().outbox.clear();
   });
 
-  it('approuve un appareil en attente : commande identity.device.approve sur l’agrégat de l’appareil', async () => {
-    serve([device()]);
+  it('charge les appareils actifs par défaut et approuve un appareil en attente depuis l’onglet dédié', async () => {
+    serve([device({ status: 'ACTIVE' })]);
     const user = userEvent.setup();
     renderScreen();
-    const card = await screen.findByRole('listitem', { name: 'Appareil 7KQ2' });
+    await screen.findByRole('listitem', { name: 'Appareil 7KQ2' });
     // Chemins seuls : en cas d'échec, afficher la base locale passée en argument épuise la mémoire.
+    expect(vi.mocked(authorizedRequest).mock.calls.map((call) => call[1])).toContain(
+      '/api/v1/devices?limit=200&status=ACTIVE',
+    );
+    serve([device()]);
+    await user.click(screen.getByRole('radio', { name: 'En attente' }));
+    const card = await screen.findByRole('listitem', { name: 'Appareil 7KQ2' });
     expect(vi.mocked(authorizedRequest).mock.calls.map((call) => call[1])).toContain(
       '/api/v1/devices?limit=200&status=PENDING',
     );
@@ -172,6 +178,7 @@ describe('Appareils (ECR-ADM-05)', () => {
     serve([device()]);
     const user = userEvent.setup();
     renderScreen();
+    await user.click(await screen.findByRole('radio', { name: 'En attente' }));
     const card = await screen.findByRole('listitem', { name: 'Appareil 7KQ2' });
     await user.click(within(card).getByRole('button', { name: 'Refuser l’appareil 7KQ2' }));
     const confirm = within(card).getByRole('button', { name: 'Confirmer le refus de 7KQ2' });
@@ -196,7 +203,7 @@ describe('Appareils (ECR-ADM-05)', () => {
     renderScreen();
     const refresh = await screen.findByRole('button', { name: 'Actualiser la liste' });
     expect(screen.queryByRole('listitem', { name: 'Appareil 7KQ2' })).toBeNull();
-    serve([device()]);
+    serve([device({ status: 'ACTIVE' })]);
     await user.click(refresh);
     expect(await screen.findByRole('listitem', { name: 'Appareil 7KQ2' })).toBeInTheDocument();
   });
@@ -205,7 +212,6 @@ describe('Appareils (ECR-ADM-05)', () => {
     serve([device({ id: THIS_DEVICE, shortCode: 'AB12', status: 'ACTIVE' })]);
     const user = userEvent.setup();
     renderScreen();
-    await user.click(await screen.findByRole('radio', { name: 'Actifs' }));
     const mine = await screen.findByRole('listitem', { name: 'Appareil AB12' });
     expect(within(mine).getByText('Ce téléphone')).toBeInTheDocument();
     await user.click(within(mine).getByRole('button', { name: 'Bloquer l’appareil AB12' }));
@@ -216,7 +222,6 @@ describe('Appareils (ECR-ADM-05)', () => {
     serve([device({ status: 'ACTIVE' })]);
     const user = userEvent.setup();
     renderScreen();
-    await user.click(await screen.findByRole('radio', { name: 'Actifs' }));
     const card = await screen.findByRole('listitem', { name: 'Appareil 7KQ2' });
     await user.click(within(card).getByRole('button', { name: 'Rattacher l’appareil 7KQ2' }));
     await user.click(within(card).getByLabelText(/Appareil partagé/));
@@ -238,7 +243,9 @@ describe('Appareils (ECR-ADM-05)', () => {
         actions: { ...ALL_ACTIONS, approve: false, unblock: false },
       }),
     ]);
+    const user = userEvent.setup();
     renderScreen();
+    await user.click(await screen.findByRole('radio', { name: 'En attente' }));
     const card = await screen.findByRole('listitem', { name: 'Appareil 7KQ2' });
     expect(within(card).queryByRole('button', { name: /Approuver/ })).toBeNull();
     expect(within(card).getByText(/son approbation revient à l’Admin/)).toBeInTheDocument();
@@ -249,6 +256,7 @@ describe('Appareils (ECR-ADM-05)', () => {
     // en bloc le lot qui la porte et bloquerait la file de l’Admin.
     serve([
       device({
+        status: 'ACTIVE',
         commandable: false,
         actions: { approve: false, block: false, unblock: false, designate: false },
       }),
@@ -264,6 +272,7 @@ describe('Appareils (ECR-ADM-05)', () => {
     // donnerait à tort l’Admin comme issue : son approbation revient à lui, alors qu’elle est impossible.
     serve([
       device({
+        status: 'ACTIVE',
         commandable: false,
         enrolledByUserId: '01900000-0000-7000-8000-000000000001',
         actions: { approve: false, block: false, unblock: false, designate: false },

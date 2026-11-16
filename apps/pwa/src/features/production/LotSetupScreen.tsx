@@ -18,11 +18,13 @@ import {
   type LotEntrySourceKind,
   type ProductionLotType,
 } from '@gic/domain';
-import { holdsAnyRole, ROLE_SETS, ROUTES } from '../../app/screens.js';
+import { holdsAnyRole, ROLE_SETS, ROUTES, screensForRoles } from '../../app/screens.js';
 import {
   ActionBar,
   Banner,
+  BlockerHint,
   Button,
+  type BlockerItem,
   Field,
   Icon,
   Input,
@@ -89,6 +91,7 @@ interface SectionProps {
   readonly blocked: boolean;
   /** Peut enregistrer la réception d'un achat : l'écran propose alors d'y aller quand il manque des animaux. */
   readonly mayReceive: boolean;
+  readonly accessiblePaths: ReadonlySet<string>;
   readonly send: (
     kind: Section,
     input: Parameters<typeof submitCommand>[0],
@@ -112,6 +115,7 @@ function CreateLot({
   refs,
   userId,
   blocked,
+  accessiblePaths,
   send,
   onCreated,
 }: SectionProps & { readonly onCreated: (lotId: string) => void }) {
@@ -150,7 +154,25 @@ function CreateLot({
   };
 
   if (farmList.length === 0) {
-    return <p className="prd-note">{t('lot_setup.no_farm')}</p>;
+    return (
+      <>
+        <p className="prd-note">{t('lot_setup.no_farm')}</p>
+        <BlockerHint
+          items={[
+            {
+              id: 'create-no-farm',
+              reason: 'Aucune ferme active n’est disponible dans votre périmètre.',
+              to: accessiblePaths.has(ROUTES.organization) ? ROUTES.organization : ROUTES.sync,
+              actionLabel: accessiblePaths.has(ROUTES.organization)
+                ? 'Configurer les sites'
+                : 'Synchroniser',
+              contactHint:
+                'Demandez à l’administrateur de créer ou rattacher une ferme à votre compte.',
+            },
+          ]}
+        />
+      </>
+    );
   }
 
   return (
@@ -269,6 +291,39 @@ function CreateLot({
             </p>
           ))}
       </div>
+      {issues.length > 0 && !blocked ? (
+        <BlockerHint
+          items={(() => {
+            const items: BlockerItem[] = [];
+            if (products.length === 0) {
+              items.push({
+                id: 'create-no-products',
+                reason: 'Aucun produit biologique éligible à ce type de lot n’est disponible.',
+                to: accessiblePaths.has(ROUTES.catalog) ? ROUTES.catalog : undefined,
+                actionLabel: 'Voir le catalogue',
+                contactHint: 'Demandez à l’administrateur d’activer le produit biologique attendu.',
+              });
+            }
+            if (locations.length === 0) {
+              items.push({
+                id: 'create-no-locations',
+                reason: 'Aucun bâtiment ou salle d’élevage actif n’est rattaché à cette ferme.',
+                to: accessiblePaths.has(ROUTES.organization) ? ROUTES.organization : undefined,
+                actionLabel: 'Gérer les bâtiments',
+                contactHint: 'Demandez à l’administrateur de créer l’emplacement sur la ferme.',
+              });
+            }
+            if (items.length === 0) {
+              items.push({
+                id: 'create-missing-fields',
+                reason:
+                  'Complétez la ferme, le produit, le bâtiment et des dates cohérentes pour créer le lot.',
+              });
+            }
+            return items;
+          })()}
+        />
+      ) : null}
       <ActionBar>
         <Button
           size="lg"
@@ -287,7 +342,7 @@ function CreateLot({
  * Reprise d’un lot en cours (ADR-069, BR-PRD-016) : une déclaration — effectif repris, mise en place réelle, valeur
  * totale — que la Direction valide ; le lot n’existe qu’à sa validation. Utilisable hors ligne.
  */
-function OpenLot({ refs, userId, blocked, send }: SectionProps) {
+function OpenLot({ refs, userId, blocked, accessiblePaths, send }: SectionProps) {
   const { t } = useTranslation();
   const [draft, setDraft] = useState<LotOpeningDraft>(EMPTY_LOT_OPENING);
   const farmList = farms(refs.sites.values());
@@ -337,7 +392,25 @@ function OpenLot({ refs, userId, blocked, send }: SectionProps) {
   };
 
   if (farmList.length === 0) {
-    return <p className="prd-note">{t('lot_setup.no_farm')}</p>;
+    return (
+      <>
+        <p className="prd-note">{t('lot_setup.no_farm')}</p>
+        <BlockerHint
+          items={[
+            {
+              id: 'create-no-farm',
+              reason: 'Aucune ferme active n’est disponible dans votre périmètre.',
+              to: accessiblePaths.has(ROUTES.organization) ? ROUTES.organization : ROUTES.sync,
+              actionLabel: accessiblePaths.has(ROUTES.organization)
+                ? 'Configurer les sites'
+                : 'Synchroniser',
+              contactHint:
+                'Demandez à l’administrateur de créer ou rattacher une ferme à votre compte.',
+            },
+          ]}
+        />
+      </>
+    );
   }
 
   return (
@@ -474,6 +547,50 @@ function OpenLot({ refs, userId, blocked, send }: SectionProps) {
           </p>
         ) : null}
       </div>
+      {!ready && !blocked ? (
+        <BlockerHint
+          items={(() => {
+            const items: BlockerItem[] = [];
+            if (known !== null) {
+              items.push({
+                id: 'opening-known',
+                reason:
+                  'Ce numéro de lot existe déjà : consultez le lot existant plutôt que de le rouvrir.',
+                to: ROUTES.productionLots,
+                actionLabel: 'Voir les lots',
+              });
+            } else {
+              if (products.length === 0) {
+                items.push({
+                  id: 'opening-no-products',
+                  reason: 'Aucun produit biologique actif pour ce type de lot.',
+                  to: accessiblePaths.has(ROUTES.catalog) ? ROUTES.catalog : undefined,
+                  actionLabel: 'Voir le catalogue',
+                  contactHint:
+                    'Demandez à l’administrateur d’activer le produit biologique attendu.',
+                });
+              }
+              if (locations.length === 0) {
+                items.push({
+                  id: 'opening-no-locations',
+                  reason: 'Aucun bâtiment d’élevage actif sur cette ferme.',
+                  to: accessiblePaths.has(ROUTES.organization) ? ROUTES.organization : undefined,
+                  actionLabel: 'Gérer les bâtiments',
+                  contactHint: 'Demandez à l’administrateur de créer le bâtiment sur la ferme.',
+                });
+              }
+              if (items.length === 0) {
+                items.push({
+                  id: 'opening-missing',
+                  reason:
+                    'Renseignez la souche, l’effectif initial et les valeurs de reprise exigées ci-dessus.',
+                });
+              }
+            }
+            return items;
+          })()}
+        />
+      ) : null}
       <ActionBar>
         <Button size="lg" className="submit-sale" disabled={!ready} onClick={submit}>
           {t('lot_setup.opening.submit')}
@@ -489,18 +606,38 @@ function RecordEntry({
   online,
   blocked,
   mayReceive,
+  accessiblePaths,
   send,
   lotChoice,
   setLotChoice,
+  onSwitchToCreate,
 }: SectionProps & {
   readonly lotChoice: string | null;
   readonly setLotChoice: (lotId: string) => void;
+  readonly onSwitchToCreate: () => void;
 }) {
   const { t } = useTranslation();
   const [draft, setDraft] = useState<EntryDraft>(EMPTY_ENTRY);
   const lots = entryLots(refs, userId);
   const lot: EntryLot | undefined = lots.find((candidate) => candidate.id === lotChoice) ?? lots[0];
-  if (!lot) return <p className="prd-note">{t('lot_setup.no_entry_lot')}</p>;
+  if (!lot) {
+    return (
+      <>
+        <p className="prd-note">{t('lot_setup.no_entry_lot')}</p>
+        <BlockerHint
+          items={[
+            {
+              id: 'entry-no-lot',
+              reason:
+                'Créez d’abord un nouveau lot avant d’y faire entrer des animaux ou des œufs.',
+              actionLabel: 'Créer un lot',
+              onAction: onSwitchToCreate,
+            },
+          ]}
+        />
+      </>
+    );
+  }
 
   const kinds = allowedKinds(lot, refs.productionLots, online);
   const kind: LotEntrySourceKind = kinds.includes(draft.kind)
@@ -817,6 +954,36 @@ function RecordEntry({
         {over && !online ? <p className="prd-note is-warn">{t('lot_setup.over_offline')}</p> : null}
         {lotRisk ? <p className="prd-note is-warn">{t('lot_setup.lot_fifo_risk')}</p> : null}
       </div>
+      {!ready && !blocked ? (
+        <BlockerHint
+          items={[
+            ...(online && over
+              ? [
+                  {
+                    id: 'entry-over-stock',
+                    reason:
+                      'Le stock disponible dans le magasin source est insuffisant pour cette quantité.',
+                    to: mayReceive
+                      ? ROUTES.purchaseReceipts
+                      : accessiblePaths.has(ROUTES.stock)
+                        ? ROUTES.stock
+                        : undefined,
+                    actionLabel: mayReceive ? 'Réceptionner un achat' : 'Voir le stock',
+                  },
+                ]
+              : []),
+            ...(check.issues.length > 0
+              ? [
+                  {
+                    id: 'entry-missing',
+                    reason:
+                      'Complétez la provenance, la quantité, le coût et les pièces attendues ci-dessus.',
+                  },
+                ]
+              : []),
+          ]}
+        />
+      ) : null}
       <ActionBar>
         <Button size="lg" className="submit-sale" disabled={!ready} onClick={submit}>
           {t('lot_setup.record_entry')}
@@ -875,7 +1042,8 @@ export function LotSetupScreen() {
   const mayReceive =
     navigation !== undefined &&
     holdsAnyRole(navigation ? navigation.roles : [], ROLE_SETS.purchaseReceipt);
-  const props: SectionProps = { refs, userId, online, blocked, mayReceive, send };
+  const accessiblePaths = new Set(screensForRoles(navigation?.roles ?? []).map((s) => s.path));
+  const props: SectionProps = { refs, userId, online, blocked, mayReceive, accessiblePaths, send };
 
   return (
     <section className="sale">
@@ -924,7 +1092,12 @@ export function LotSetupScreen() {
           ) : section === 'OPENING' ? (
             <OpenLot {...props} />
           ) : (
-            <RecordEntry {...props} lotChoice={lotChoice} setLotChoice={setLotChoice} />
+            <RecordEntry
+              {...props}
+              lotChoice={lotChoice}
+              setLotChoice={setLotChoice}
+              onSwitchToCreate={() => setSection('CREATE')}
+            />
           )}
         </section>
       </div>

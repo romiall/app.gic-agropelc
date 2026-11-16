@@ -14,15 +14,17 @@ import { useTranslation } from 'react-i18next';
 import { PieceAction } from '../pieces/PieceAction.js';
 import { demandeDecaissementDepense } from '../pieces/adaptateurs-finance.js';
 import { useSearchParams } from 'react-router-dom';
-import { holdsAnyRole, ROLE_SETS, ROUTES } from '../../app/screens.js';
+import { holdsAnyRole, ROLE_SETS, ROUTES, screensForRoles } from '../../app/screens.js';
 import {
   ActionBar,
   Banner,
+  BlockerHint,
   Button,
   Card,
   Field,
   Input,
   LinkButton,
+  type BlockerItem,
   PageHeader,
   Segmented,
   Select,
@@ -143,6 +145,7 @@ const PAID_STATUSES = new Set(['PAID', 'PAID_PENDING_APPROVAL', 'PAID_REJECTED']
 
 function ExpenseEntry({ userId }: { readonly userId: string }) {
   const { t } = useTranslation();
+  const navigation = useRememberedNavigation(userId);
   const refs = useSalesReferences();
   const online = useOnline();
   const [draft, setDraft] = useState<ExpenseDraft>(EMPTY_EXPENSE_DRAFT);
@@ -341,7 +344,20 @@ function ExpenseEntry({ userId }: { readonly userId: string }) {
         </div>
         <Card padded className="fin-form">
           {accounts.length === 0 ? (
-            <p className="home-muted">{t('expense.no_account')}</p>
+            <>
+              <p className="home-muted">{t('expense.no_account')}</p>
+              <BlockerHint
+                items={[
+                  {
+                    id: 'expense-no-account',
+                    reason:
+                      'Aucune caisse ou compte payeur n’est disponible pour régler une dépense.',
+                    contactHint:
+                      'Demandez à l’administrateur ou à la Finance de rattacher un compte payeur actif.',
+                  },
+                ]}
+              />
+            </>
           ) : (
             <div className="field">
               <span className="field-label" aria-hidden="true">
@@ -402,7 +418,21 @@ function ExpenseEntry({ userId }: { readonly userId: string }) {
             />
           ) : null}
           {categories.length === 0 ? (
-            <p className="home-muted">{t('expense.no_category')}</p>
+            <>
+              <p className="home-muted">{t('expense.no_category')}</p>
+              <BlockerHint
+                items={[
+                  {
+                    id: 'expense-no-category',
+                    reason: 'Aucune catégorie de dépense n’a encore été synchronisée.',
+                    to: ROUTES.sync,
+                    actionLabel: 'Synchroniser',
+                    contactHint:
+                      'Demandez à l’administrateur d’activer les catégories si la liste reste vide.',
+                  },
+                ]}
+              />
+            </>
           ) : (
             <Field label={t('expense.category_label')}>
               {(control) => (
@@ -573,6 +603,48 @@ function ExpenseEntry({ userId }: { readonly userId: string }) {
           <Banner tone="bad" role="alert">
             {t(saveError)}
           </Banner>
+        ) : null}
+        {!ready && !busy && !preparing ? (
+          <BlockerHint
+            items={(() => {
+              const accessible = new Set(
+                screensForRoles(navigation?.roles ?? []).map((s) => s.path),
+              );
+              const items: BlockerItem[] = [];
+              if (sessionBlocks) {
+                items.push({
+                  id: 'expense-session-blocked',
+                  reason: 'Une session de caisse ouverte est requise pour décaisser en espèces.',
+                  to: accessible.has(ROUTES.cash) ? ROUTES.cash : undefined,
+                  actionLabel: 'Ouvrir ma caisse',
+                  contactHint: accessible.has(ROUTES.cash)
+                    ? undefined
+                    : 'Demandez au responsable PDV d’ouvrir la caisse.',
+                });
+              }
+              if (reviewBlocks) {
+                items.push({
+                  id: 'expense-review-blocked',
+                  reason:
+                    'Cette dépense exige une pièce justificative ou un contrôle hiérarchique avant envoi.',
+                });
+              }
+              if (imputation === undefined) {
+                items.push({
+                  id: 'expense-no-imputation',
+                  reason: 'Choisissez le site, le lot ou le projet d’imputation de la dépense.',
+                });
+              }
+              if (items.length === 0 && issues.length > 0) {
+                items.push({
+                  id: 'expense-missing-fields',
+                  reason:
+                    'Complétez la catégorie, le montant, le compte payeur et le libellé de la dépense.',
+                });
+              }
+              return items;
+            })()}
+          />
         ) : null}
         <ActionBar>
           <Button

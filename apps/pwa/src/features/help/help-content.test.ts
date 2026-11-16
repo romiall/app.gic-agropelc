@@ -61,13 +61,20 @@ describe('Aide : couverture des pages', () => {
     }
   });
 
-  it('les liens (actions, étapes suivantes) mènent à des routes qui existent', () => {
+  it('les liens (actions, étapes suivantes, blocages) mènent à des routes qui existent', () => {
     for (const help of SCREEN_HELP) {
       for (const action of help.actions) {
         if (action.to) expect(isKnownRoute(action.to), `${help.path} › ${action.label}`).toBe(true);
       }
       for (const link of help.next ?? []) {
         expect(isKnownRoute(link.to), `${help.path} › ${link.label}`).toBe(true);
+      }
+      for (const blocker of help.ifBlocked ?? []) {
+        expect(blocker.symptom.trim().length, `${help.path} › blocage symptôme`).toBeGreaterThan(5);
+        expect(blocker.fix.trim().length, `${help.path} › blocage solution`).toBeGreaterThan(5);
+        if (blocker.to) {
+          expect(isKnownRoute(blocker.to), `${help.path} › ${blocker.symptom}`).toBe(true);
+        }
       }
     }
   });

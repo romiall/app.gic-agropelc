@@ -1027,3 +1027,81 @@ button.list-row::before {
     --btn-fg: var(--ink);
   }
 }
+
+/* --- Blocages et pistes de correction (`BlockerHint`) --------------------------------------------- */
+
+.blocker-hint {
+  --blocker-bg: var(--warn-tint);
+  --blocker-line: var(--warn-line);
+  --blocker-fg: var(--warn);
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+  padding: var(--space-3) var(--space-4);
+  border: 1px solid var(--blocker-line);
+  border-radius: var(--radius-lg);
+  background: var(--blocker-bg);
+  color: var(--ink);
+}
+
+.blocker-hint-info {
+  --blocker-bg: var(--brand-tint);
+  --blocker-line: var(--brand-tint-2);
+  --blocker-fg: var(--brand-strong);
+}
+
+.blocker-hint-bad {
+  --blocker-bg: var(--bad-tint);
+  --blocker-line: var(--bad);
+  --blocker-fg: var(--bad);
+}
+
+.blocker-hint-head {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  color: var(--blocker-fg);
+  font-size: var(--text-sm);
+}
+
+.blocker-hint-icon {
+  flex: none;
+}
+
+.blocker-hint-list {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.blocker-hint-item {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-2) var(--space-3);
+  font-size: var(--text-sm);
+}
+
+.blocker-hint-text {
+  display: flex;
+  flex: 1 1 14rem;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+}
+
+.blocker-hint-reason {
+  color: var(--ink);
+}
+
+.blocker-hint-contact {
+  color: var(--ink-2);
+}
+
+.blocker-hint-action {
+  flex: none;
+}

@@ -107,6 +107,33 @@
   font-size: var(--text-sm);
 }
 
+.help-blockers {
+  display: grid;
+  gap: var(--space-2);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.help-blocker {
+  display: grid;
+  gap: var(--space-1);
+  padding: var(--space-3);
+  border: 1px solid var(--warn-line);
+  border-radius: var(--radius-md);
+  background: var(--warn-tint);
+  font-size: var(--text-sm);
+  line-height: var(--leading);
+}
+
+.help-blocker-symptom {
+  color: var(--warn);
+}
+
+.help-blocker-fix {
+  color: var(--ink);
+}
+
 /* --- Bouton « ? » de la barre du haut ----------------------------------------------------------------- */
 
 .topbar-help {

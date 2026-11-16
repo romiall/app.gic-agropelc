@@ -31,7 +31,7 @@ export const JOURNEYS: readonly Journey[] = [
       {
         to: ROUTES.devices,
         label: 'Appareils',
-        what: 'À sa première connexion, chaque personne enrôle son téléphone ; vous le reconnaissez à son code court et vous l’approuvez.',
+        what: 'À sa première connexion (identifiant, mot de passe et code PIN), chaque collaborateur est opérationnel tout de suite. Vous voyez ici ses appareils et pouvez bloquer ou retirer un téléphone si besoin.',
       },
       {
         to: ROUTES.settings,

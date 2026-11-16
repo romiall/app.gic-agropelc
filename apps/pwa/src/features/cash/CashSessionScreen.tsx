@@ -10,10 +10,12 @@
 import { businessDayOf } from '@gic/domain';
 import { useId, useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { ActionBar, Badge, Button, PageHeader } from '../../components/ui/index.js';
+import { ActionBar, Badge, BlockerHint, Button, PageHeader } from '../../components/ui/index.js';
+import { holdsAnyRole, ROLE_SETS, ROUTES } from '../../app/screens.js';
 import { clock, idGenerator } from '../../platform/composition.js';
 import { useOnline } from '../../platform/useOnline.js';
 import { useAuth } from '../auth/AuthContext.js';
+import { useRememberedNavigation } from '../navigation/navigation-store.js';
 import { formatDateTime } from '../home/format-home.js';
 import { CommandResult } from '../sales/CommandResult.js';
 import { formatMoney } from '../sales/format.js';
@@ -44,6 +46,7 @@ export function CashSessionScreen() {
   const { t } = useTranslation();
   const { state } = useAuth();
   const userId = state.status === 'unlocked' ? state.userId : undefined;
+  const navigation = useRememberedNavigation(userId);
   const refs = useSalesReferences();
   const online = useOnline();
   const [accountChoice, setAccountChoice] = useState<string | null>(null);
@@ -94,6 +97,7 @@ export function CashSessionScreen() {
     );
   }
 
+  const mayTreasury = holdsAnyRole(navigation?.roles ?? [], ROLE_SETS.treasury);
   const accounts = posCashAccounts(refs.cashAccounts);
   const account = accounts.find((candidate) => candidate.id === accountChoice) ?? accounts[0];
   if (!account) {
@@ -101,6 +105,18 @@ export function CashSessionScreen() {
       <section className="sale">
         <PageHeader title={t('nav.screens.cash_session')} />
         <p className="home-muted">{t('cash.no_account')}</p>
+        <BlockerHint
+          items={[
+            {
+              id: 'cash-no-account',
+              reason: 'Aucune caisse de point de vente active n’est disponible sur ce périmètre.',
+              to: mayTreasury ? ROUTES.treasury : ROUTES.sync,
+              actionLabel: mayTreasury ? 'Ouvrir Trésorerie' : 'Synchroniser',
+              contactHint:
+                'Demandez à l’administrateur ou à la Finance d’activer et rattacher une caisse à ce point de vente.',
+            },
+          ]}
+        />
       </section>
     );
   }
@@ -304,6 +320,16 @@ export function CashSessionScreen() {
           ) : null}
           <p className="home-muted">{t('cash.close.hint')}</p>
           {countFields}
+          {!ready && !busy ? (
+            <BlockerHint
+              items={[
+                {
+                  id: 'close-missing-count',
+                  reason: 'Renseignez le montant total compté en caisse (0 si vide) pour clôturer.',
+                },
+              ]}
+            />
+          ) : null}
           <ActionBar>
             <Button
               size="lg"
@@ -392,6 +418,42 @@ export function CashSessionScreen() {
           <p className="text-warn" role="status">
             {t('cash.open_merge')}
           </p>
+        ) : null}
+        {!ready && !busy ? (
+          <BlockerHint
+            items={[
+              ...(blockedByForeignClose
+                ? [
+                    {
+                      id: 'open-foreign-close',
+                      reason:
+                        'Une clôture précédente doit être synchronisée avant d’ouvrir une nouvelle session.',
+                      to: ROUTES.sync,
+                      actionLabel: 'Synchroniser',
+                    },
+                  ]
+                : refused
+                  ? [
+                      {
+                        id: 'open-refused',
+                        reason:
+                          'Ouverture suspendue par la règle du jour ou la limite de sessions quotidiennes.',
+                        contactHint:
+                          'Vérifiez si une session est déjà ouverte ou contactez votre responsable / la Finance.',
+                      },
+                    ]
+                  : []),
+              ...(counted === null
+                ? [
+                    {
+                      id: 'open-missing-count',
+                      reason:
+                        'Saisissez le fond de caisse compté à l’ouverture (0 ou montant réel).',
+                    },
+                  ]
+                : []),
+            ]}
+          />
         ) : null}
         <ActionBar>
           <Button

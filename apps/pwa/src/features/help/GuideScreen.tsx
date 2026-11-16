@@ -26,7 +26,9 @@ function pageMatches(query: string, help: ScreenHelp): boolean {
     query,
     help.title,
     help.purpose,
+    ...(help.before ?? []),
     ...help.actions.flatMap((action) => [action.label, action.what]),
+    ...(help.ifBlocked ?? []).flatMap((item) => [item.symptom, item.fix]),
   );
 }
 
@@ -109,6 +111,16 @@ function PageCard({ help, held }: { readonly help: ScreenHelp; readonly held: re
               <ActionLine key={action.label} action={action} />
             ))}
           </ul>
+          {help.ifBlocked && help.ifBlocked.length > 0 ? (
+            <ul className="help-blockers">
+              {help.ifBlocked.map((blocker) => (
+                <li key={blocker.symptom} className="help-blocker">
+                  <strong className="help-blocker-symptom">{blocker.symptom}</strong>
+                  <span className="help-blocker-fix">{blocker.fix}</span>
+                </li>
+              ))}
+            </ul>
+          ) : null}
           <span className="guide-page-roles">
             {roles === 'ALL'
               ? t('help.guide.everyone')

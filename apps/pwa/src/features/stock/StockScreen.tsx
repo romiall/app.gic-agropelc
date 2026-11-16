@@ -22,7 +22,7 @@ import {
   PageHeader,
   type IconName,
 } from '../../components/ui/index.js';
-import { holdsAnyRole, ROUTES, SCREENS } from '../../app/screens.js';
+import { holdsAnyRole, ROLE_SETS, ROUTES, SCREENS } from '../../app/screens.js';
 import { useOnline } from '../../platform/useOnline.js';
 import { useAuth } from '../auth/AuthContext.js';
 import { formatBusinessDay } from '../home/format-home.js';
@@ -199,7 +199,10 @@ export function StockScreen() {
                     </Badge>
                   </DataCell>
                 ) : null}
-                {row.pending > 0 || (row.threshold && state !== 'OK') ? (
+                {row.pending > 0 ||
+                (row.threshold && state !== 'OK') ||
+                state !== 'OK' ||
+                row.available <= 0 ? (
                   <DataCell wide>
                     {row.pending > 0 ? (
                       <p className="home-muted">
@@ -221,6 +224,25 @@ export function StockScreen() {
                         })}
                       </p>
                     ) : null}
+                    {(state !== 'OK' || row.available <= 0) &&
+                      (row.available < 0 && holdsAnyRole(held, ROLE_SETS.countPerform) ? (
+                        <LinkButton to={ROUTES.count} variant="ghost" size="sm">
+                          {t('stock.action_count')}
+                        </LinkButton>
+                      ) : holdsAnyRole(held, ROLE_SETS.replenishRequest) &&
+                        !holdsAnyRole(held, ROLE_SETS.transferDispatch) ? (
+                        <LinkButton to={ROUTES.replenish} variant="ghost" size="sm">
+                          {t('stock.action_replenish')}
+                        </LinkButton>
+                      ) : holdsAnyRole(held, ROLE_SETS.transferDispatch) ? (
+                        <LinkButton to={ROUTES.transfer} variant="ghost" size="sm">
+                          {t('stock.action_transfer')}
+                        </LinkButton>
+                      ) : holdsAnyRole(held, ROLE_SETS.purchaseRequest) ? (
+                        <LinkButton to={ROUTES.purchaseRequests} variant="ghost" size="sm">
+                          {t('stock.action_purchase')}
+                        </LinkButton>
+                      ) : null)}
                   </DataCell>
                 ) : null}
                 {row.lots.length > 1 || row.lots.some((lot) => lot.lot_code) ? (

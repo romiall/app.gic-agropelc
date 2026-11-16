@@ -126,11 +126,18 @@ function ActionButton({ action, role }: { readonly action: HomeAction; readonly 
   );
 }
 
-function SignalItem({ signal }: { readonly signal: HomeSignal }) {
+function SignalItem({
+  signal,
+  roles,
+}: {
+  readonly signal: HomeSignal;
+  readonly roles: readonly string[];
+}) {
   const { t } = useTranslation();
   const severity = signal.severity.toLowerCase();
   const tone = SIGNAL_TONE[severity] ?? 'info';
-  const route = routeOfSignal(signal);
+  const route = routeOfSignal(signal, roles);
+  const actionLabel = signal.action?.label ?? t('home.signal_open_fix');
   return (
     <li className="signal" data-signal={signal.code}>
       <span className={cx('list-lead', `is-${tone}`)}>
@@ -139,17 +146,15 @@ function SignalItem({ signal }: { readonly signal: HomeSignal }) {
       <div className="signal-body">
         <p className="signal-title">{signal.title}</p>
         {signal.detail ? <p className="signal-detail">{signal.detail}</p> : null}
-        {signal.action ? (
-          route ? (
-            <Link to={route} className="signal-action">
-              {signal.action.label}
-              <Icon name="arrow-right" size={16} />
-            </Link>
-          ) : (
-            <span className="signal-action signal-action-soon">
-              {signal.action.label} · {t('home.soon').toLowerCase()}
-            </span>
-          )
+        {route ? (
+          <Link to={route} className="signal-action">
+            {actionLabel}
+            <Icon name="arrow-right" size={16} />
+          </Link>
+        ) : signal.action ? (
+          <span className="signal-action signal-action-soon">
+            {signal.action.label} · {t('home.soon').toLowerCase()}
+          </span>
         ) : null}
       </div>
       <Badge tone={tone}>{t(`home.severity_${severity}`)}</Badge>
@@ -301,7 +306,11 @@ function HomeContent({ data, loading, error, refresh }: HomeContentProps) {
             ) : (
               <List className="signal-list">
                 {data.signals.map((signal) => (
-                  <SignalItem key={`${signal.code}-${signal.title}`} signal={signal} />
+                  <SignalItem
+                    key={`${signal.code}-${signal.title}`}
+                    signal={signal}
+                    roles={data.user.roles}
+                  />
                 ))}
               </List>
             )}

@@ -64,6 +64,13 @@ export const STOCK_HELP: readonly ScreenHelp[] = [
         },
       ),
     ],
+    ifBlocked: [
+      {
+        symptom: 'Un produit ou un emplacement manque sur cet écran.',
+        fix: 'Le stock n’affiche que votre site et votre périmètre. S’il s’agit d’une livraison attendue, réceptionnez-la depuis Achats → Réceptions ou Réceptions de transfert.',
+        to: ROUTES.receive,
+      },
+    ],
     next: [
       go(
         'Réceptions d’achat',
@@ -101,6 +108,13 @@ export const STOCK_HELP: readonly ScreenHelp[] = [
         'Annuler un transfert',
         'Tant qu’il n’est pas reçu : le serveur refuse l’annulation une fois la réception saisie.',
       ),
+    ],
+    ifBlocked: [
+      {
+        symptom: 'La quantité demandée est refusée ou l’annulation ne passe plus.',
+        fix: 'Vérifiez le stock net des quotas réservés aux vendeurs ; si le transfert est déjà réceptionné par le destinataire, déclarez plutôt un transfert retour ou un inventaire.',
+        to: ROUTES.stock,
+      },
     ],
     next: [go('Réceptions', ROUTES.receive, 'ce que le destinataire accepte à l’arrivée')],
   },
@@ -149,6 +163,13 @@ export const STOCK_HELP: readonly ScreenHelp[] = [
         },
       ),
     ],
+    ifBlocked: [
+      {
+        symptom: 'Le colis est arrivé mais aucun transfert n’apparaît dans la liste.',
+        fix: 'Utilisez « Recevoir sans document » pour entrer la marchandise immédiatement en stock, puis faites le rapprochement avec l’expéditeur.',
+        to: ROUTES.blindReceipt,
+      },
+    ],
   },
   {
     path: ROUTES.receivePattern,
@@ -193,6 +214,13 @@ export const STOCK_HELP: readonly ScreenHelp[] = [
         'Emplacement, produit, quantité, motif ; photo facultative. En ligne, le serveur refuse au-delà du disponible.',
       ),
     ],
+    ifBlocked: [
+      {
+        symptom: 'La perte semble ne pas diminuer le stock immédiatement.',
+        fix: 'Selon la politique de contrôle, la perte attend la décision du responsable dans Validations. Joignez le motif et la photo si demandée.',
+        to: ROUTES.approvals,
+      },
+    ],
     next: [go('Validations', ROUTES.approvals, 'pour suivre la décision du responsable')],
   },
   {
@@ -213,6 +241,13 @@ export const STOCK_HELP: readonly ScreenHelp[] = [
         'Les écarts partent en validation ; une fois décidés, ils ajustent le stock.',
       ),
       act('cancel', 'Annuler l’inventaire', 'Avant sa soumission, sans effet sur le stock.'),
+    ],
+    ifBlocked: [
+      {
+        symptom: 'La soumission ou la validation de l’inventaire est bloquée.',
+        fix: 'On ne peut pas valider son propre inventaire (hors Direction). Soumettez une fois connecté au réseau puis demandez au supérieur d’approuver l’écart dans Validations.',
+        to: ROUTES.approvals,
+      },
     ],
     next: [go('Validations', ROUTES.approvals, 'où le responsable décide des écarts')],
   },
@@ -264,6 +299,13 @@ export const STOCK_HELP: readonly ScreenHelp[] = [
         'Le nouveau réglage remplace l’ancien, qui reste à l’historique ; les alertes se recalculent.',
       ),
     ],
+    ifBlocked: [
+      {
+        symptom: 'Aucun produit n’apparaît pour fixer un seuil ou la cible est refusée.',
+        fix: 'L’emplacement doit déjà avoir du stock du produit (faites une réception ou un transfert d’abord), et la cible doit être supérieure ou égale au minimum.',
+        to: ROUTES.stock,
+      },
+    ],
     next: [go('Stock', ROUTES.stock, 'voir les produits sous leur seuil')],
   },
   {
@@ -281,6 +323,13 @@ export const STOCK_HELP: readonly ScreenHelp[] = [
       act('cancel', 'Révoquer ou libérer', 'Le non-vendu retourne au stock de l’emplacement.', {
         online: true,
       }),
+    ],
+    ifBlocked: [
+      {
+        symptom: 'Impossible d’accorder un quota ou d’effectuer une vente sur stock partagé.',
+        fix: 'Vérifiez en ligne que l’emplacement dispose encore de stock libre non déjà réservé par d’autres quotas.',
+        to: ROUTES.stock,
+      },
     ],
   },
 ];

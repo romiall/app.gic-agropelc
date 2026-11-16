@@ -303,6 +303,7 @@ async function receivablesBlock(ctx: Context, scope: ReadScope): Promise<Built> 
         title: `${plural(receivables.overdueCount, 'créance en retard', 'créances en retard')} : ${formatXaf(receivables.overdueXaf)}`,
         detail: 'Échéance dépassée : relancer les clients concernés.',
         count: receivables.overdueCount,
+        action: { label: 'Voir les créances en retard', route: null },
       }),
     );
   }
@@ -355,6 +356,7 @@ async function stockBlock(
         title: `${plural(health.stockOut, 'produit en rupture', 'produits en rupture')}`,
         detail: 'Disponible nul ou négatif alors qu’un seuil existe : réapprovisionner.',
         count: health.stockOut,
+        action: { label: 'Voir les ruptures', route: null },
       }),
     );
   } else if (health.stockLow > 0) {
@@ -365,6 +367,7 @@ async function stockBlock(
         title: `${plural(health.stockLow, 'produit sous son seuil', 'produits sous leur seuil')}`,
         detail: 'Prévoir un réapprovisionnement ou un transfert.',
         count: health.stockLow,
+        action: { label: 'Voir le stock bas', route: null },
       }),
     );
   }
@@ -377,6 +380,7 @@ async function stockBlock(
         detail:
           'Vente ou sortie hors ligne au-delà du stock : régulariser par inventaire ou transfert.',
         count: health.negativeBalances,
+        action: { label: 'Régulariser le stock', route: null },
       }),
     );
   }
@@ -491,6 +495,7 @@ async function coordinationBlock(
         title: `${plural(conflicts.total, 'anomalie à traiter', 'anomalies à traiter')}`,
         detail: types,
         count: conflicts.total,
+        action: { label: 'Traiter les anomalies', route: null },
       }),
     );
   }
@@ -594,6 +599,7 @@ async function portfolioBlock(ctx: Context, owners: readonly string[] | undefine
         title: `${plural(health.inactiveCustomers, 'client sans achat', 'clients sans achat')} depuis ${inactiveDays} jours`,
         detail: 'Une visite ou un appel peut relancer la vente.',
         count: health.inactiveCustomers,
+        action: { label: 'Voir le portefeuille', route: null },
       }),
     );
   }
@@ -648,6 +654,7 @@ async function devicesBlock(ctx: Context, targets: DistributionTargets): Promise
         detail:
           'Des ventes ou des encaissements peuvent attendre sur l’appareil : le faire synchroniser.',
         count: report.staleCount,
+        action: { label: 'Voir les appareils en retard', route: null },
       }),
     );
   }
@@ -748,6 +755,7 @@ async function distributionFinanceBlock(ctx: Context): Promise<Built> {
         title: `${plural(critical, 'écart de caisse critique', 'écarts de caisse critiques')} aujourd’hui`,
         detail: 'Écart courant au-delà du seuil critique du site : vérifier le comptage.',
         count: critical,
+        action: { label: 'Contrôler les caisses', route: null },
       }),
     );
   }
@@ -763,6 +771,7 @@ async function distributionFinanceBlock(ctx: Context): Promise<Built> {
         ),
         detail: 'Faire clôturer la session, ou la clôturer d’office.',
         count: openLong,
+        action: { label: 'Voir les caisses ouvertes', route: null },
       }),
     );
   }
@@ -774,6 +783,7 @@ async function distributionFinanceBlock(ctx: Context): Promise<Built> {
         title: `${plural(inTransit.overdueCount, 'remise de fonds non reçue', 'remises de fonds non reçues')} après ${inTransit.unreceivedHours} h`,
         detail: `${formatXaf(inTransit.overdueXaf)} en route : relancer le destinataire.`,
         count: inTransit.overdueCount,
+        action: { label: 'Suivre les remises', route: null },
       }),
     );
   }
@@ -870,6 +880,7 @@ async function buildRole(
             'comptes de trésorerie négatifs',
           ),
           count: cash.negativeAccounts,
+          action: { label: 'Voir la trésorerie', route: null },
         }),
       );
     }
@@ -904,6 +915,7 @@ async function buildRole(
               'encaissements en double à trancher',
             ),
             count: suspects,
+            action: { label: 'Trancher les doublons', route: null },
           }),
         );
       }
@@ -947,6 +959,7 @@ async function buildRole(
               'comptes de trésorerie négatifs',
             ),
             count: cash.negativeAccounts,
+            action: { label: 'Voir la trésorerie', route: null },
           }),
         );
       }
@@ -972,6 +985,7 @@ async function buildRole(
             ),
             detail: 'Mis de côté sans effet de trésorerie jusqu’à votre décision.',
             count: suspects,
+            action: { label: 'Trancher les doublons', route: null },
           }),
         );
       }
@@ -1097,6 +1111,7 @@ async function buildRole(
             title: plural(toReview, 'réception à examiner', 'réceptions à examiner'),
             detail: 'Doublon de bon de livraison, dépassement ou réception sans bon de commande.',
             count: toReview,
+            action: { label: 'Examiner les réceptions', route: null },
           }),
         );
       }

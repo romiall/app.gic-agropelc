@@ -6,19 +6,42 @@
  * `retry` ; un refus de droit (403, 404) se distingue d'une panne passagère.
  */
 import { useEffect, useRef, useState } from 'react';
+import { translateErrorCode } from '../../i18n/error-messages.js';
 import { getDb } from '../../storage/db.js';
 import { authorizedRequest } from '../../sync/api-client.js';
 
 export type ReadResult<T> =
-  { readonly ok: true; readonly data: T } | { readonly ok: false; readonly denied: boolean };
+  | { readonly ok: true; readonly data: T }
+  | {
+      readonly ok: false;
+      readonly denied: boolean;
+      readonly errorCode?: string | undefined;
+      readonly errorMessage?: string | undefined;
+    };
 
 /** Lecture d'un chemin de l'API ; `denied` pour un refus de droit ou une ressource hors portée. */
 export async function readPath<T>(path: string): Promise<ReadResult<T>> {
   const result = await authorizedRequest<T>(getDb(), path, { method: 'GET' });
   if (result.ok) return { ok: true, data: result.data };
+  const errObj =
+    result.reason === 'HTTP_ERROR' &&
+    typeof result.body === 'object' &&
+    result.body !== null &&
+    'error' in result.body
+      ? (result.body as { error?: { code?: unknown; message?: unknown } }).error
+      : undefined;
+  const errorCode =
+    result.reason === 'HTTP_ERROR'
+      ? typeof errObj?.code === 'string'
+        ? errObj.code
+        : `HTTP_${result.status}`
+      : result.reason;
+  const rawMessage = typeof errObj?.message === 'string' ? errObj.message : undefined;
   return {
     ok: false,
     denied: result.reason === 'HTTP_ERROR' && (result.status === 403 || result.status === 404),
+    errorCode,
+    errorMessage: translateErrorCode(errorCode, rawMessage),
   };
 }
 
@@ -70,6 +93,10 @@ export interface OnlineRead<T> {
   readonly failed: boolean;
   /** Refus de droit ou ressource hors portée (403, 404). */
   readonly denied: boolean;
+  /** Code d'erreur éventuel renvoyé par le serveur ou la couche réseau. */
+  readonly errorCode?: string | undefined;
+  /** Message d'erreur lisible en français lorsque la lecture a échoué. */
+  readonly errorMessage?: string | undefined;
   /** Relit (bouton « Réessayer »). */
   readonly retry: () => void;
 }
@@ -126,13 +153,20 @@ export function useOnlineRead<T>(
     readonly data: T | undefined;
     readonly failed: boolean;
     readonly denied: boolean;
+    readonly errorCode?: string | undefined;
+    readonly errorMessage?: string | undefined;
   }>();
   useEffect(() => {
     if (!key || !online) return;
     let cancelled = false;
     // Un chargeur qui lève (réponse inattendue, base locale fermée) est une lecture en échec, à relancer :
     // jamais un rejet non géré.
-    const fail: ReadResult<T> = { ok: false, denied: false };
+    const fail: ReadResult<T> = {
+      ok: false,
+      denied: false,
+      errorCode: 'HTTP_ERROR',
+      errorMessage: translateErrorCode('HTTP_ERROR'),
+    };
     void (async () => loader.current(key))()
       .catch(() => fail)
       .then((result) => {
@@ -147,6 +181,8 @@ export function useOnlineRead<T>(
                 data: current?.key === key ? current.data : undefined,
                 failed: true,
                 denied: result.denied,
+                errorCode: result.errorCode,
+                errorMessage: result.errorMessage,
               },
         );
       });
@@ -166,6 +202,8 @@ export function useOnlineRead<T>(
         !online),
     failed: same && state.failed,
     denied: same && state.denied,
+    errorCode: same && state.failed ? state.errorCode : undefined,
+    errorMessage: same && state.failed ? state.errorMessage : undefined,
     retry: () => setAttempt((value) => value + 1),
   };
 }

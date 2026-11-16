@@ -8,6 +8,7 @@ import { useState, type FormEvent } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Banner, Button, Field, Input } from '../../components/ui/index.js';
 import { AuthLayout } from './AuthLayout.js';
+import { AUTH_HELP } from '../help/content/auth.js';
 import { useAuth } from './AuthContext.js';
 
 export function PinUnlockScreen() {
@@ -30,7 +31,11 @@ export function PinUnlockScreen() {
   };
 
   return (
-    <AuthLayout title={t('auth.unlock_title')} subtitle={t('auth.unlock_help')}>
+    <AuthLayout
+      title={t('auth.unlock_title')}
+      subtitle={t('auth.unlock_help')}
+      help={AUTH_HELP.pinUnlock}
+    >
       <form className="auth-form stack" onSubmit={(event) => void onSubmit(event)}>
         <Field label={t('auth.pin_label')}>
           {(control) => (

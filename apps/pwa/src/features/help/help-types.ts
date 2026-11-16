@@ -30,6 +30,13 @@ export interface HelpLink {
   readonly why: string;
 }
 
+/** Blocage ou restriction fréquente sur l'écran, et moyen exact de la lever. */
+export interface HelpBlocker {
+  readonly symptom: string;
+  readonly fix: string;
+  readonly to?: string;
+}
+
 export interface ScreenHelp {
   /** Motif de route de l'écran (`/production/lots/:lotId`), tel que le routeur le déclare. */
   readonly path: string;
@@ -45,6 +52,8 @@ export interface ScreenHelp {
   /** Ce qu'il faut avoir fait avant (préalables) ; pourquoi la page peut paraître vide. */
   readonly before?: readonly string[];
   readonly actions: readonly HelpAction[];
+  /** Blocages possibles sur cette page et façon précise de les débloquer. */
+  readonly ifBlocked?: readonly HelpBlocker[];
   /** Étapes suivantes du parcours. */
   readonly next?: readonly HelpLink[];
 }

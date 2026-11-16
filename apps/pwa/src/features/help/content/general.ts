@@ -30,6 +30,13 @@ export const GENERAL_HELP: readonly ScreenHelp[] = [
       'L’accueil se calcule en ligne : sans réseau, utilisez le menu « Plus », qui reste complet.',
       'Vos actions dépendent de vos rôles : si une fonction manque, ouvrez « Aide » sur la page concernée, elle dit quel rôle la porte.',
     ],
+    ifBlocked: [
+      {
+        symptom: 'Un signal rouge ou orange bloque votre travail ou une action attendue manque.',
+        fix: 'Touchez directement le signal pour ouvrir l’écran qui règle le problème, ou vérifiez votre rôle auprès de l’Administrateur.',
+        to: ROUTES.alerts,
+      },
+    ],
     next: [go('Guide et aide', ROUTES.help, 'comprendre l’application et ses parcours')],
   },
   {
@@ -68,6 +75,13 @@ export const GENERAL_HELP: readonly ScreenHelp[] = [
     before: [
       'Rien n’est perdu hors ligne : chaque saisie reste sur le téléphone jusqu’à son envoi.',
     ],
+    ifBlocked: [
+      {
+        symptom: 'Une opération reste refusée ou en attente après synchronisation.',
+        fix: 'Lisez l’explication métier et cliquez sur le lien de réparation affiché sur la ligne refusée (ou escaladez vers la Supervision / Administrateur dans Conflits).',
+        to: ROUTES.syncConflicts,
+      },
+    ],
   },
   {
     path: ROUTES.alerts,
@@ -87,6 +101,12 @@ export const GENERAL_HELP: readonly ScreenHelp[] = [
         roles: ['DIRECTION', 'ADMIN'],
         online: true,
       }),
+    ],
+    ifBlocked: [
+      {
+        symptom: 'L’alerte reste ouverte après accusé de réception.',
+        fix: 'Accuser réception confirme la lecture ; utilisez le lien « Ouvrir l’écran concerné » sur la carte d’alerte pour corriger l’anomalie, puis résolvez-la en ligne avec un motif.',
+      },
     ],
   },
   {
@@ -154,6 +174,13 @@ export const GENERAL_HELP: readonly ScreenHelp[] = [
     before: [
       'Les animaux d’un lot sont des produits « suivis par lot » : créez-les ici (poussin d’un jour, porcelet…) avant de créer le lot.',
     ],
+    ifBlocked: [
+      {
+        symptom: 'Le produit n’apparaît pas en vente, à l’achat ou à la création de lot.',
+        fix: 'Cochez les bons usages sur la fiche produit (vendable, achetable, consommable, suivi par lot) et vérifiez qu’il est actif, puis associez une règle de prix si vendable.',
+        to: ROUTES.priceRules,
+      },
+    ],
     next: [
       go(
         'Chargement de données',
@@ -180,6 +207,12 @@ export const GENERAL_HELP: readonly ScreenHelp[] = [
         'Réservé à la Direction ; un conflit d’activation est annoncé avant.',
         { roles: ['DIRECTION'], online: true },
       ),
+    ],
+    ifBlocked: [
+      {
+        symptom: 'Le prix reste vide à la vente ou la règle ne s’active pas.',
+        fix: 'Un brouillon ne s’applique qu’une fois activé par la Direction. En cas de conflit de dates ou de portée, terminez d’abord l’ancienne règle.',
+      },
     ],
     next: [go('Simulateur de prix', ROUTES.priceSimulator, 'vérifier quel prix sera appliqué')],
   },
@@ -211,6 +244,13 @@ export const GENERAL_HELP: readonly ScreenHelp[] = [
         'Choisissez le type, déposez le CSV, corrigez les lignes en erreur, puis chargez les lignes prêtes.',
       ),
     ],
+    ifBlocked: [
+      {
+        symptom: 'Certaines lignes sont rejetées lors du contrôle CSV.',
+        fix: 'Suivez le message sur la ligne en erreur (code site ou produit manquant) et chargez d’abord les entités de base : sites, produits puis stocks et clients.',
+        to: ROUTES.catalog,
+      },
+    ],
   },
   {
     path: ROUTES.paperSlipReport,
@@ -223,6 +263,12 @@ export const GENERAL_HELP: readonly ScreenHelp[] = [
         'Reporter une pièce',
         'Type de pièce, numéro du carnet, puis les champs de l’opération ; envoyée comme toute opération.',
       ),
+    ],
+    ifBlocked: [
+      {
+        symptom: 'Le numéro de pièce ou le bouton d’enregistrement est bloqué.',
+        fix: 'Vérifiez que ce numéro papier n’a pas déjà été reporté dans le registre des carnets et que la souche est complète (type, site, client/produit et photo si demandée).',
+      },
     ],
   },
   {
@@ -239,6 +285,12 @@ export const GENERAL_HELP: readonly ScreenHelp[] = [
         { online: true },
       ),
       act('read', 'Imprimer la fiche PT', 'Dans la mise en page du papier.'),
+    ],
+    ifBlocked: [
+      {
+        symptom: 'Une feuille existe déjà pour ce site et cette semaine.',
+        fix: 'Ouvrez la feuille existante : si une ligne comporte une erreur, annulez-la avec motif (en ligne) puis reportez la version corrigée.',
+      },
     ],
   },
 ];

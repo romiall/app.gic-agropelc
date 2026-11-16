@@ -55,6 +55,18 @@
   color: var(--brand-strong);
 }
 
+.auth-card-head {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: var(--space-2);
+}
+
+.auth-help-btn {
+  flex: none;
+  color: var(--ink-2);
+}
+
 .auth-subtitle {
   margin: 0 0 20px;
   color: var(--ink-3);

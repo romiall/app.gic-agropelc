@@ -94,8 +94,36 @@ describe('app/screens — registre et navigation par rôle', () => {
       ROUTES.service,
     );
     expect(routeOfSignal({ code: 'DEVICES_PENDING', action: { route: '/autre' } })).toBe('/autre');
-    expect(routeOfSignal({ code: 'STOCK_OUT', action: { route: null } })).toBeNull();
-    expect(routeOfSignal({ code: 'STOCK_OUT', action: null })).toBeNull();
+    expect(routeOfSignal({ code: 'STOCK_OUT', action: { route: null } })).toBe(
+      `${ROUTES.stock}?alertes=1`,
+    );
+    expect(routeOfSignal({ code: 'STOCK_OUT', action: null })).toBe(`${ROUTES.stock}?alertes=1`);
+    expect(routeOfSignal({ code: 'SIGNAL_SANS_ECRAN', action: { route: null } })).toBeNull();
+    expect(routeOfSignal({ code: 'SIGNAL_SANS_ECRAN', action: null })).toBeNull();
+    // Routage sensible au rôle : chaque profil accède uniquement à un écran autorisé.
+    expect(
+      routeOfSignal({ code: 'OVERDUE_RECEIVABLE', action: { route: null } }, ['FINANCE']),
+    ).toBe(`${ROUTES.receivables}?vue=OVERDUE`);
+    expect(
+      routeOfSignal({ code: 'OVERDUE_RECEIVABLE', action: { route: null } }, [
+        'COMMERCIAL_TERRAIN',
+      ]),
+    ).toBe(ROUTES.collect);
+    expect(routeOfSignal({ code: 'DEVICES_STALE', action: { route: null } }, ['FINANCE'])).toBe(
+      ROUTES.distribution,
+    );
+    expect(routeOfSignal({ code: 'DEVICES_STALE', action: { route: null } }, ['MAGASINIER'])).toBe(
+      `${ROUTES.syncMonitor}?filtre=STALE`,
+    );
+    expect(routeOfSignal({ code: 'CASH_NEGATIVE', action: { route: null } }, ['SUPERVISION'])).toBe(
+      ROUTES.analyticsFinance,
+    );
+    expect(routeOfSignal({ code: 'STOCK_NEGATIVE', action: { route: null } }, ['DIRECTION'])).toBe(
+      ROUTES.syncConflicts,
+    );
+    expect(
+      routeOfSignal({ code: 'STOCK_NEGATIVE', action: { route: null } }, ['SUPERVISION']),
+    ).toBe(ROUTES.stockLedger);
     // MP-09 (AV-255) : ventes du jour signalées, liste filtrée.
     expect(routeOfSignal({ code: 'SALES_FLAGGED', action: { route: null } })).toBe(
       `${ROUTES.sales}?anomalies=1`,

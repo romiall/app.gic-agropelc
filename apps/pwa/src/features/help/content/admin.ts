@@ -35,6 +35,18 @@ export const ADMIN_HELP: readonly ScreenHelp[] = [
         { online: true },
       ),
     ],
+    ifBlocked: [
+      {
+        symptom: 'La création d’un site ou d’un emplacement est impossible hors ligne.',
+        fix: 'Revenez en zone couverte et lancez une synchronisation : la structure de l’entreprise se modifie en ligne.',
+        to: ROUTES.sync,
+      },
+      {
+        symptom: 'Le site ou l’emplacement n’apparaît pas chez les utilisateurs.',
+        fix: 'Vérifiez que l’affectation du compte pointe bien sur le bon site et demandez à l’utilisateur de synchroniser son appareil.',
+        to: ROUTES.users,
+      },
+    ],
     next: [
       go(
         'Comptes et rôles',
@@ -75,11 +87,22 @@ export const ADMIN_HELP: readonly ScreenHelp[] = [
         { online: true },
       ),
     ],
+    ifBlocked: [
+      {
+        symptom: 'Aucun site n’est proposé pour affecter un rôle de terrain.',
+        fix: 'Créez d’abord la ferme, le magasin ou le point de vente dans Organisation, puis revenez affecter le compte.',
+        to: ROUTES.organization,
+      },
+      {
+        symptom: 'Une personne a oublié son mot de passe ou son code PIN.',
+        fix: 'Réinitialisez le mot de passe ici et transmettez le nouveau mot de passe provisoire : à sa prochaine connexion, elle choisira son mot de passe et son PIN.',
+      },
+    ],
     next: [
       go(
         'Appareils',
         ROUTES.devices,
-        'approuver le téléphone de la personne à sa première connexion',
+        'suivre les téléphones connectés, les rattacher à un site ou bloquer un accès si besoin',
       ),
     ],
   },
@@ -87,21 +110,36 @@ export const ADMIN_HELP: readonly ScreenHelp[] = [
     path: ROUTES.devices,
     title: 'Appareils',
     purpose:
-      'Les téléphones et ordinateurs enrôlés : approuver un nouvel appareil, le bloquer, le déclarer perdu ou le rattacher à un site. Un appareil non approuvé ne peut rien envoyer. En ligne.',
+      'Les téléphones et ordinateurs connectés avec un compte : suivre leur activité, les rattacher à un site ou les rendre partagés, et bloquer, déclarer perdu ou retirer un appareil en cas d’incident. Chaque collaborateur se connecte directement avec son identifiant, son mot de passe et son code PIN sans attendre d’approbation préalable (sauf si l’option de validation avant connexion est réactivée dans Paramètres). En ligne.',
     actions: [
       act(
-        'validate',
-        'Approuver un appareil',
-        'Vérifiez le code court affiché sur l’appareil, puis approuvez.',
+        'update',
+        'Rattacher à un site ou au mode partagé',
+        'Définit où l’appareil travaille ou autorise plusieurs opérateurs du même site à s’y connecter.',
         { online: true },
       ),
       act(
         'cancel',
-        'Bloquer ou déclarer perdu',
-        'L’appareil ne peut plus rien envoyer ; ses données peuvent être effacées.',
+        'Bloquer, déclarer perdu ou retirer',
+        'Exclut immédiatement l’appareil : il ne peut plus envoyer ni recevoir de données.',
         { online: true },
       ),
-      act('update', 'Rattacher à un site', 'Définit où l’appareil travaille.', { online: true }),
+    ],
+    ifBlocked: [
+      {
+        symptom:
+          'Un collaborateur se connecte pour la première fois et demande si son appareil doit être approuvé.',
+        fix: 'Aucune attente n’est nécessaire par défaut : avec son identifiant, son mot de passe et son code PIN, son appareil est opérationnel immédiatement. Utilisez cette page seulement pour contrôler, affecter à un site ou bloquer un appareil.',
+      },
+      {
+        symptom: 'Un message signale qu’un appareil est en attente d’approbation.',
+        fix: 'L’option « Approbation préalable des appareils » a été activée dans Paramètres : approuvez l’appareil ici avec son code court, ou désactivez cette contrainte dans Paramètres.',
+        to: ROUTES.settings,
+      },
+      {
+        symptom: 'Un appareil a été bloqué par erreur.',
+        fix: 'L’utilisateur ne peut plus synchroniser : demandez à l’Administrateur de lever le blocage ou connectez le collaborateur sur un nouvel appareil.',
+      },
     ],
   },
   {
@@ -119,6 +157,17 @@ export const ADMIN_HELP: readonly ScreenHelp[] = [
     ],
     before: [
       'Vous ne pouvez pas valider votre propre demande, sauf la Direction (marquée « auto-validée »).',
+    ],
+    ifBlocked: [
+      {
+        symptom: 'Le bouton de décision est absent ou la demande n’apparaît pas.',
+        fix: 'On ne peut pas approuver sa propre demande (hors Direction) et un rôle n’affiche que son domaine et son site. Demandez au supérieur compétent ou vérifiez l’affectation dans Comptes et rôles.',
+        to: ROUTES.users,
+      },
+      {
+        symptom: 'Les validations ne se chargent pas.',
+        fix: 'La file des validations exige du réseau : attendez une connexion stable et rechargez l’écran.',
+      },
     ],
   },
   {
@@ -139,6 +188,12 @@ export const ADMIN_HELP: readonly ScreenHelp[] = [
         'Nouvelle version : photo, commentaire, validation exigés ou non, approbateur.',
         { online: true },
       ),
+    ],
+    ifBlocked: [
+      {
+        symptom: 'La valeur saisie est refusée ou l’onglet Archive n’est pas disponible.',
+        fix: 'Respectez les bornes affichées sous le paramètre. L’archive et la purge des photos sont réservées à l’Administrateur, en ligne uniquement.',
+      },
     ],
   },
   {
@@ -204,6 +259,13 @@ export const ADMIN_HELP: readonly ScreenHelp[] = [
       'Les opérations faites hors ligne que le serveur a appliquées avec un signalement ou mises de côté (stock insuffisant, lot clôturé, doublon…). Vous traitez ceux de votre domaine. En ligne.',
     actions: [
       act('validate', 'Clore un conflit', 'Avec un motif : résolu ou écarté.', { online: true }),
+    ],
+    ifBlocked: [
+      {
+        symptom: 'Une opération terrain est en conflit et bloque ou signale une anomalie.',
+        fix: 'Vérifiez si l’état réel a déjà été saisi (doublon), s’il manque du stock à transférer ou si le lot est déjà clôturé, puis régularisez l’état avant de clore le conflit avec un motif.',
+        to: ROUTES.stock,
+      },
     ],
   },
 ];

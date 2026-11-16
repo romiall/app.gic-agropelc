@@ -70,7 +70,7 @@ export const ROLE_CATALOG: Readonly<Record<string, RoleDefinition>> = {
     scopeKind: 'ALL',
     conflictRoles: 'ALL',
     actions: [
-      action('DEVICES', 'Appareils', { primary: true, hint: 'Approuver, bloquer' }),
+      action('DEVICES', 'Appareils', { primary: true, hint: 'Suivre, rattacher, bloquer' }),
       action('USERS', 'Utilisateurs et rôles'),
       action('ORGANIZATION', 'Organisation', { hint: 'Sites, emplacements, zones' }),
       action('SETTINGS', 'Paramètres et politiques'),

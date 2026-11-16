@@ -563,7 +563,7 @@ describe('alertFromEvent — JOB_FAILED (AV-469, P9-27)', () => {
       recipientRoles: ['ADMIN'],
       teamManager: false,
       approvers: false,
-      actionScreen: null,
+      actionScreen: 'ECR-SYN-02',
       businessDay: '2026-10-14',
       passId: 'JOB_FAILED:slot-1',
     });

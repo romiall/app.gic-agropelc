@@ -14,9 +14,12 @@ import type {
 } from '@gic/contracts';
 import { useId, useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { PageHeader } from '../../components/ui/index.js';
+import { holdsAnyRole, ROLE_SETS, ROUTES } from '../../app/screens.js';
+import { LinkButton, PageHeader } from '../../components/ui/index.js';
 import { useOnline } from '../../platform/useOnline.js';
+import { useOptionalAuth } from '../auth/AuthContext.js';
 import { formatBusinessDay, formatDateTime } from '../home/format-home.js';
+import { useRememberedNavigation } from '../navigation/navigation-store.js';
 import { formatMoney, formatQuantityUnit, type UnitCatalog } from '../sales/format.js';
 import { readPath, useOnlineRead } from '../sales/online-read.js';
 import { useSalesReferences } from '../sales/references.js';
@@ -36,6 +39,10 @@ const distributionPath = (period: string): string =>
 export function DistributionScreen() {
   const { t } = useTranslation();
   const online = useOnline();
+  const auth = useOptionalAuth();
+  const unlockedId = auth?.state.status === 'unlocked' ? auth.state.userId : undefined;
+  const navigation = useRememberedNavigation(unlockedId);
+  const roles = navigation?.roles ?? [];
   const [period, setPeriod] = useState<(typeof DISTRIBUTION_PERIODS)[number]>('TODAY');
   const [siteChoice, setSiteChoice] = useState('');
   const ids = { period: useId(), site: useId() };
@@ -115,13 +122,21 @@ export function DistributionScreen() {
                 count: data.freshness.staleDevices,
                 hours: data.freshness.warningHours,
               })}
+              {holdsAnyRole(roles, ROLE_SETS.syncMonitor) ? (
+                <>
+                  {' '}
+                  <LinkButton to={ROUTES.syncMonitor} variant="ghost" size="sm">
+                    {t('distribution.open_sync_monitor')}
+                  </LinkButton>
+                </>
+              ) : null}
             </p>
           ) : null}
           {points.length === 0 ? (
             <p className="home-muted">{t('distribution.empty')}</p>
           ) : (
             <>
-              <Totals data={data} />
+              <Totals data={data} roles={roles} />
               {points.length > 1 ? (
                 <div className="field">
                   <label htmlFor={ids.site}>{t('distribution.site_label')}</label>
@@ -147,6 +162,7 @@ export function DistributionScreen() {
                   methodLabels={methodLabels}
                   periodOnly={periodOnly}
                   units={refs?.units}
+                  roles={roles}
                 />
               ))}
             </>
@@ -157,9 +173,25 @@ export function DistributionScreen() {
   );
 }
 
-function Totals({ data }: { readonly data: DistributionDashboardResponse }) {
+function Totals({
+  data,
+  roles,
+}: {
+  readonly data: DistributionDashboardResponse;
+  readonly roles: readonly string[];
+}) {
   const { t } = useTranslation();
   const totals = data.totals;
+  const cashFixRoute = holdsAnyRole(roles, ROLE_SETS.treasury)
+    ? ROUTES.treasury
+    : holdsAnyRole(roles, ROLE_SETS.cashTransferRecord)
+      ? ROUTES.cashTransfers
+      : holdsAnyRole(roles, ROLE_SETS.cashSessionOperate)
+        ? ROUTES.cash
+        : null;
+  const cashFixLabel = holdsAnyRole(roles, ROLE_SETS.treasury)
+    ? t('distribution.open_treasury')
+    : t('distribution.open_cash');
   return (
     <section className="sale-block" aria-labelledby="distribution-totals-title">
       <h2 id="distribution-totals-title">
@@ -209,6 +241,14 @@ function Totals({ data }: { readonly data: DistributionDashboardResponse }) {
             amount: formatMoney(totals.cashTransfers.overdueXaf),
             hours: totals.cashTransfers.unreceivedHours,
           })}
+          {cashFixRoute ? (
+            <>
+              {' '}
+              <LinkButton to={cashFixRoute} variant="ghost" size="sm">
+                {cashFixLabel}
+              </LinkButton>
+            </>
+          ) : null}
         </p>
       ) : null}
       {totals.cashTransfers.discrepancyCount > 0 ? (
@@ -216,6 +256,14 @@ function Totals({ data }: { readonly data: DistributionDashboardResponse }) {
           {t('distribution.transfers_discrepancy', {
             count: totals.cashTransfers.discrepancyCount,
           })}
+          {cashFixRoute ? (
+            <>
+              {' '}
+              <LinkButton to={cashFixRoute} variant="ghost" size="sm">
+                {cashFixLabel}
+              </LinkButton>
+            </>
+          ) : null}
         </p>
       ) : null}
     </section>
@@ -227,20 +275,37 @@ function PointOfSaleCard({
   methodLabels,
   periodOnly,
   units,
+  roles,
 }: {
   readonly pos: DistributionPointOfSale;
   readonly methodLabels: ReadonlyMap<string, string>;
   readonly periodOnly: boolean;
   readonly units: UnitCatalog | undefined;
+  readonly roles: readonly string[];
 }) {
   const { t } = useTranslation();
   const titleId = `distribution-pos-${pos.siteId}`;
+  const cashFixRoute = holdsAnyRole(roles, ROLE_SETS.treasury)
+    ? ROUTES.treasury
+    : holdsAnyRole(roles, ROLE_SETS.cashSessionOperate)
+      ? ROUTES.cash
+      : null;
   return (
     <section className="sale-block" aria-labelledby={titleId}>
       <h2 id={titleId}>{pos.siteName}</h2>
       {!pos.reconciled ? (
         <p className="text-warn" role="status">
           {t('distribution.not_reconciled')}
+          {cashFixRoute ? (
+            <>
+              {' '}
+              <LinkButton to={cashFixRoute} variant="ghost" size="sm">
+                {holdsAnyRole(roles, ROLE_SETS.treasury)
+                  ? t('distribution.open_treasury')
+                  : t('distribution.open_cash')}
+              </LinkButton>
+            </>
+          ) : null}
         </p>
       ) : null}
       <dl className="receipt-totals">
@@ -285,7 +350,7 @@ function PointOfSaleCard({
           ))}
         </ul>
       ) : null}
-      <CashBlock pos={pos} />
+      <CashBlock pos={pos} roles={roles} />
       <DevicesBlock pos={pos} />
       <h3>{t('distribution.products_title')}</h3>
       {pos.products.length === 0 ? (
@@ -301,9 +366,20 @@ function PointOfSaleCard({
   );
 }
 
-function CashBlock({ pos }: { readonly pos: DistributionPointOfSale }) {
+function CashBlock({
+  pos,
+  roles,
+}: {
+  readonly pos: DistributionPointOfSale;
+  readonly roles: readonly string[];
+}) {
   const { t } = useTranslation();
   const cash = pos.cash;
+  const cashFixRoute = holdsAnyRole(roles, ROLE_SETS.treasury)
+    ? ROUTES.treasury
+    : holdsAnyRole(roles, ROLE_SETS.cashSessionOperate)
+      ? ROUTES.cash
+      : null;
   const session: DistributionCashSession | null = cash.openSession ?? cash.sessionOfDay;
   const variance = session ? (session.currentVarianceXaf ?? session.varianceXaf) : null;
   const sessionText = session
@@ -324,7 +400,19 @@ function CashBlock({ pos }: { readonly pos: DistributionPointOfSale }) {
         <p className="home-muted">{t('distribution.no_session')}</p>
       )}
       {session?.openLong ? (
-        <p className="text-warn">{t('distribution.session_open_long')}</p>
+        <p className="text-warn">
+          {t('distribution.session_open_long')}
+          {cashFixRoute ? (
+            <>
+              {' '}
+              <LinkButton to={cashFixRoute} variant="ghost" size="sm">
+                {holdsAnyRole(roles, ROLE_SETS.treasury)
+                  ? t('distribution.open_treasury')
+                  : t('distribution.open_cash')}
+              </LinkButton>
+            </>
+          ) : null}
+        </p>
       ) : null}
       {cash.pendingValidationCount + cash.pendingAdjustmentsCount > 0 ? (
         <p className="home-muted">

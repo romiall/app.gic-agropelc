@@ -8,6 +8,17 @@
 - **Les droits dépendent du rôle** : un compte reçoit un ou plusieurs rôles ; un rôle de terrain (responsable de ferme, magasinier, vendeur) est rattaché à un site. Une page ou un bouton absent veut dire « votre rôle ne porte pas cette fonction », pas « la fonction n’existe pas ».
 - **Rien ne se supprime** : on corrige par annulation motivée ; l’historique reste.
 - **Hors ligne** : la plupart des saisies du terrain restent sur le téléphone et partent au retour du réseau ; l’administration, la finance, l’analyse, la clôture d’un lot et les annulations demandent le réseau.
+- **Connexion directe sans blocage préalable** : dès qu’un compte est créé par l’Administrateur, son mot de passe et son code PIN suffisent pour se connecter et synchroniser ; l’Administrateur supervise ensuite les appareils et peut bloquer ou retirer un téléphone à tout moment.
+
+### Ordre logique avant de démarrer sur le terrain
+
+| Étape | Ce qu’il faut avoir préparé | Qui le fait |
+|---|---|---|
+| 1. Socle | Créer les fermes, bâtiments, entrepôts, points de vente, zones et équipes | Administrateur |
+| 2. Comptes | Créer les comptes utilisateurs avec leurs rôles et leur rattachement au site | Administrateur |
+| 3. Offre | Créer les produits, unités de mesure et tarifs actifs (catalogue + règles tarifaires) | Administrateur / Resp. commercial |
+| 4. Lots & Stock | Créer les lots (ou déclarer les reprises de lots en cours) et les stocks initiaux / seuils | Resp. production / Resp. ferme / Magasinier |
+| 5. Opérations | Ouvrir sa session de terrain ou sa caisse si exigée, puis saisir les ventes, commandes, achats, pontes et transferts | Tous les profils opérationnels |
 
 ### Les rôles
 
@@ -39,7 +50,7 @@ Déclarer l’entreprise, ses sites, ses produits et ses comptes avant que le te
 | 1 | Organisation | `/administration/organisation` | Administrateur | Créez la ferme et ses bâtiments ou cases, un magasin d’aliment sur la ferme, le magasin central, les points de vente et les zones. |
 | 2 | Catalogue | `/catalogue` | Administrateur | Vérifiez ou créez les produits : poussin d’un jour, aliment, œufs et leurs calibres, poulet de chair vif, porcelet… |
 | 3 | Comptes et rôles | `/administration/utilisateurs` | Administrateur | Créez les comptes (responsable de production, responsable de ferme, magasinier, vendeurs) et affectez chaque rôle de terrain à son site. |
-| 4 | Appareils | `/administration/appareils` | Direction, Administrateur, Responsable commercial, Responsable production, Responsable de ferme, Magasinier | À sa première connexion, chaque personne enrôle son téléphone ; vous le reconnaissez à son code court et vous l’approuvez. |
+| 4 | Appareils | `/administration/appareils` | Direction, Supervision consultative, Administrateur, Responsable commercial, Responsable production, Responsable de ferme, Magasinier | À sa première connexion (identifiant, mot de passe et code PIN), chaque collaborateur est opérationnel tout de suite. Vous voyez ici ses appareils et pouvez bloquer ou retirer un téléphone si besoin. |
 | 5 | Paramètres et politiques | `/administration/parametres` | Direction, Administrateur | Réglez les seuils et les contrôles : validation des mortalités, caisse exigée ou non, délais d’annulation… |
 | 6 | Chargement de données | `/chargement` | Administrateur, Responsable commercial, Finance, Direction | Chargez par fichier CSV les produits, fournisseurs, clients et le stock d’ouverture. Un lot déjà en élevage se reprend par la rubrique « Reprise d’un lot » de Production → Nouveau lot (ou par le chargement « Lots en cours ») ; la Direction valide la reprise. |
 
@@ -151,6 +162,10 @@ Les règles de prix d’un produit : en vigueur, brouillons, historique. On réd
 | Rédiger une règle | Brouillon ou nouvelle version de la dernière règle active. | Responsable commercial, Direction | en ligne |
 | Activer ou terminer | Réservé à la Direction ; un conflit d’activation est annoncé avant. | Direction | en ligne |
 
+**En cas de blocage ou de restriction**
+
+- **Le prix reste vide à la vente ou la règle ne s’active pas.** : Un brouillon ne s’applique qu’une fois activé par la Direction. En cas de conflit de dates ou de portée, terminez d’abord l’ancienne règle.
+
 **Ensuite**
 
 - Simulateur de prix (`/prix/simulateur`) — vérifier quel prix sera appliqué
@@ -182,6 +197,12 @@ Vendre vite et encaisser sur le même écran : emplacement de départ, client (�
 | Accorder une remise | Dans la limite de votre plafond ; au-delà, la vente attend la validation d’un responsable. | Direction, Responsable commercial, Commercial terrain, Commercial sédentaire, Responsable de ferme | — |
 | Vendre à crédit | Pour un client autorisé au crédit, dans son plafond : la vente crée une créance. | Responsable commercial, Commercial terrain, Commercial sédentaire, Vendeur de point de vente, Responsable de ferme | — |
 
+**En cas de blocage ou de restriction**
+
+- **La caisse doit être ouverte avant de vendre ou aucun emplacement de stock n’est disponible.** : Ouvrez la caisse du point de vente si votre site l’exige, ou demandez un réapprovisionnement / transfert au magasinier. (`/caisse`)
+- **Le produit sélectionné a un stock insuffisant ou est absent de l’emplacement.** : Demandez un réapprovisionnement vers votre point de vente ou attribuez un quota avant la vente. (`/pdv/reapprovisionnement`)
+- **La vente à crédit est refusée pour ce client.** : Encaissez au comptant sur cette vente, ou demandez au Responsable commercial ou à la Direction d’autoriser le crédit ou d’encaisser les retards. (`/encaisser`)
+
 **Ensuite**
 
 - Détail de la vente (`/ventes`) — reçu, impression, annulation
@@ -208,6 +229,11 @@ Prendre la commande d’un client identifié : emplacement de préparation, arti
 |---|---|---|---|
 | Passer une commande | À son application, le serveur vend le disponible et laisse le reste en attente de stock. | Responsable commercial, Commercial terrain, Commercial sédentaire | — |
 
+**En cas de blocage ou de restriction**
+
+- **Aucun client n’est sélectionné ou aucun emplacement de préparation n’est disponible.** : Créez d’abord le prospect/client dans le portefeuille si besoin, puis choisissez un client et un site actif. (`/clients/nouveau`)
+- **La remise souhaitée dépasse votre plafond.** : Enregistrez au tarif du catalogue ou demandez au Responsable commercial / Direction de valider l’exception.
+
 **Ensuite**
 
 - Commandes (`/commandes`) — suivre les livraisons
@@ -233,6 +259,10 @@ Enregistrer un règlement reçu d’un client : montant, moyen, référence, com
 |---|---|---|---|
 | Encaisser | Possible sans réseau ; l’écran montre l’aperçu de l’affectation avant l’envoi. | Responsable commercial, Commercial terrain, Commercial sédentaire, Vendeur de point de vente, Responsable de ferme, Finance | — |
 
+**En cas de blocage ou de restriction**
+
+- **Aucun compte de réception n’apparaît ou le mode de paiement est bloqué.** : Pour un paiement en espèces sur point de vente, ouvrez d’abord votre caisse. Pour Mobile Money ou banque, demandez à la Finance ou à l’Administrateur de déclarer le compte. (`/caisse`)
+
 **Ensuite**
 
 - Créances (`/finance/creances`) — voir ce qui reste dû
@@ -247,6 +277,10 @@ Ouvrir la caisse avec le fonds compté, puis la clôturer en comptant l’espèc
 |---|---|---|---|
 | Ouvrir la caisse | Comptez le fonds de caisse. | Vendeur de point de vente, Finance | — |
 | Clôturer la caisse | Comptez l’espèce ; le serveur calcule l’attendu et l’écart. | Vendeur de point de vente, Finance | — |
+
+**En cas de blocage ou de restriction**
+
+- **Impossible d’ouvrir une nouvelle caisse sur ce point de vente.** : Une caisse précédente est peut-être encore ouverte ou en attente de validation : clôturez la session active ou demandez à la Finance de vérifier dans Trésorerie. (`/finance/tresorerie`)
 
 **Ensuite**
 
@@ -263,6 +297,10 @@ Remettre des fonds d’une caisse vers une destination admise, annuler une remis
 | Envoyer une remise | Montant et destination. | Responsable commercial, Commercial terrain, Commercial sédentaire, Vendeur de point de vente, Responsable de ferme, Finance | — |
 | Annuler une remise envoyée | Tant qu’elle n’est pas reçue ; motif obligatoire. | Responsable commercial, Commercial terrain, Commercial sédentaire, Vendeur de point de vente, Responsable de ferme, Finance | — |
 | Recevoir une remise | Montant reçu ; un écart est signalé à la Finance. | Responsable commercial, Commercial terrain, Commercial sédentaire, Vendeur de point de vente, Responsable de ferme, Finance | — |
+
+**En cas de blocage ou de restriction**
+
+- **Aucune caisse source ou destination disponible pour la remise.** : Vérifiez que votre caisse a été ouverte au moins une fois et que le compte Finance destinataire existe. Sinon contactez l’Administrateur ou la Finance. (`/caisse`)
 
 #### Accueil du point de vente
 
@@ -314,6 +352,10 @@ Les soldes de ce que vous détenez : produits, quantités et valeur par emplacem
 | Enregistrer une consommation | Intrants et emballages utilisés hors lot. | Magasinier, Responsable de ferme, Vendeur de point de vente, Responsable production, Administrateur | — |
 | Voir le registre des mouvements | Chaque entrée et sortie, pour expliquer un écart. | Direction, Supervision consultative, Responsable commercial, Responsable production, Responsable de ferme, Magasinier, Finance, Administrateur | en ligne |
 
+**En cas de blocage ou de restriction**
+
+- **Un produit ou un emplacement manque sur cet écran.** : Le stock n’affiche que votre site et votre périmètre. S’il s’agit d’une livraison attendue, réceptionnez-la depuis Achats → Réceptions ou Réceptions de transfert. (`/stock/receptions`)
+
 **Ensuite**
 
 - Réceptions d’achat (`/achats/receptions`) — pour faire entrer de la marchandise achetée
@@ -335,6 +377,10 @@ Préparer et expédier du stock d’un emplacement vers un autre (magasin, point
 | Déplacer dans le site | Mouvement interne entre deux emplacements du même site, sans transit. | Magasinier, Responsable de ferme, Responsable production, Administrateur | — |
 | Annuler un transfert | Tant qu’il n’est pas reçu : le serveur refuse l’annulation une fois la réception saisie. | Magasinier, Responsable de ferme, Responsable production, Administrateur | — |
 
+**En cas de blocage ou de restriction**
+
+- **La quantité demandée est refusée ou l’annulation ne passe plus.** : Vérifiez le stock net des quotas réservés aux vendeurs ; si le transfert est déjà réceptionné par le destinataire, déclarez plutôt un transfert retour ou un inventaire. (`/stock`)
+
 **Ensuite**
 
 - Réceptions (`/stock/receptions`) — ce que le destinataire accepte à l’arrivée
@@ -351,6 +397,10 @@ Les transferts qui vous sont destinés : vérifier ce qui arrive, accepter ou si
 | Recevoir | Comptez à l’arrivée : la quantité reçue entre en stock ; un écart est annoncé et part en validation. | Commercial terrain, Vendeur de point de vente, Responsable production, Responsable de ferme, Magasinier, Administrateur | — |
 | Recevoir sans document | Marchandise arrivée sans transfert saisi : à rapprocher ensuite du transfert d’origine. | Commercial terrain, Vendeur de point de vente, Responsable production, Responsable de ferme, Magasinier, Administrateur | — |
 
+**En cas de blocage ou de restriction**
+
+- **Le colis est arrivé mais aucun transfert n’apparaît dans la liste.** : Utilisez « Recevoir sans document » pour entrer la marchandise immédiatement en stock, puis faites le rapprochement avec l’expéditeur. (`/stock/receptions/sans-document`)
+
 #### Déclarer une perte
 
 `/stock/perte` · ECR-STK-04 · Commercial terrain, Vendeur de point de vente, Responsable production, Responsable de ferme, Magasinier, Administrateur · utilisable hors ligne
@@ -364,6 +414,10 @@ Sortir du stock une marchandise perdue (casse, péremption, vol, mortalité hors
 | Action | Ce qu’elle fait | Qui | Réseau |
 |---|---|---|---|
 | Déclarer une perte | Emplacement, produit, quantité, motif ; photo facultative. En ligne, le serveur refuse au-delà du disponible. | Commercial terrain, Vendeur de point de vente, Responsable production, Responsable de ferme, Magasinier, Administrateur | — |
+
+**En cas de blocage ou de restriction**
+
+- **La perte semble ne pas diminuer le stock immédiatement.** : Selon la politique de contrôle, la perte attend la décision du responsable dans Validations. Joignez le motif et la photo si demandée. (`/validations`)
 
 **Ensuite**
 
@@ -381,6 +435,10 @@ Compter physiquement un emplacement : le système calcule l’écart avec le sto
 | Saisir les quantités comptées | Ligne par ligne ; l’écart estimé s’affiche, l’écart réel est calculé par le serveur. | Magasinier, Vendeur de point de vente, Responsable de ferme, Responsable production, Administrateur | — |
 | Soumettre le comptage | Les écarts partent en validation ; une fois décidés, ils ajustent le stock. | Magasinier, Vendeur de point de vente, Responsable de ferme, Responsable production, Administrateur | — |
 | Annuler l’inventaire | Avant sa soumission, sans effet sur le stock. | Magasinier, Vendeur de point de vente, Responsable de ferme, Responsable production, Administrateur | — |
+
+**En cas de blocage ou de restriction**
+
+- **La soumission ou la validation de l’inventaire est bloquée.** : On ne peut pas valider son propre inventaire (hors Direction). Soumettez une fois connecté au réseau puis demandez au supérieur d’approuver l’écart dans Validations. (`/validations`)
 
 **Ensuite**
 
@@ -422,6 +480,10 @@ Pour chaque produit d’un emplacement : le minimum sous lequel il est signalé 
 | Fixer un seuil | Choisissez l’emplacement et le produit, puis le minimum et la cible (la cible au moins égale au minimum). | Direction, Responsable commercial, Responsable production, Responsable de ferme, Magasinier, Administrateur | — |
 | Modifier un seuil | Le nouveau réglage remplace l’ancien, qui reste à l’historique ; les alertes se recalculent. | Direction, Responsable commercial, Responsable production, Responsable de ferme, Magasinier, Administrateur | — |
 
+**En cas de blocage ou de restriction**
+
+- **Aucun produit n’apparaît pour fixer un seuil ou la cible est refusée.** : L’emplacement doit déjà avoir du stock du produit (faites une réception ou un transfert d’abord), et la cible doit être supérieure ou égale au minimum. (`/stock`)
+
 **Ensuite**
 
 - Stock (`/stock`) — voir les produits sous leur seuil
@@ -438,6 +500,10 @@ Accorder du stock d’un emplacement à un détenteur (point de vente, commercia
 | Augmenter un quota | Ajoute de la quantité à un quota existant. | Direction, Responsable commercial, Responsable de ferme, Magasinier, Administrateur | en ligne |
 | Révoquer ou libérer | Le non-vendu retourne au stock de l’emplacement. | Direction, Responsable commercial, Responsable de ferme, Magasinier, Administrateur | en ligne |
 
+**En cas de blocage ou de restriction**
+
+- **Impossible d’accorder un quota ou d’effectuer une vente sur stock partagé.** : Vérifiez en ligne que l’emplacement dispose encore de stock libre non déjà réservé par d’autres quotas. (`/stock`)
+
 #### Demande de réapprovisionnement
 
 `/pdv/reapprovisionnement` · ECR-DIS-03 · Vendeur de point de vente · utilisable hors ligne
@@ -449,6 +515,10 @@ Demander du stock à la source du point de vente. Les produits sous leur seuil s
 | Envoyer une demande | Produits et quantités ; le magasinier l’expédie ou la refuse. | Vendeur de point de vente | — |
 | Annuler ma demande | Tant qu’elle n’est pas expédiée. | Vendeur de point de vente | — |
 
+**En cas de blocage ou de restriction**
+
+- **Aucun point de vente ni produit vendable n’apparaît pour demander du stock.** : Vérifiez auprès de l’Administrateur que votre point de vente est rattaché à un magasin source dans Organisation et que les produits sont marqués vendables au catalogue. (`/administration/organisation`)
+
 #### Tableau du stock
 
 `/pilotage/stock` · ECR-ANA-03 · Magasinier, Direction, Supervision consultative, Responsable production, Responsable de ferme, Responsable achats, Finance, Administrateur · utilisable hors ligne
@@ -459,6 +529,10 @@ Les soldes, les alertes de seuil, les pertes et les mouvements du stock de votre
 |---|---|---|---|
 | Lire les indicateurs | Choisissez la période ; chaque indicateur peut mener aux opérations qui l’expliquent. Hors ligne, le dernier instantané reste affiché. | Magasinier, Direction, Supervision consultative, Responsable production, Responsable de ferme, Responsable achats, Finance, Administrateur | — |
 | Ouvrir l’explorateur | Pour descendre d’un indicateur jusqu’aux opérations sources (selon vos droits). | Magasinier, Direction, Supervision consultative, Responsable production, Responsable de ferme, Responsable achats, Finance, Administrateur | — |
+
+**En cas de blocage ou de restriction**
+
+- **Les indicateurs n’apparaissent pas ou restent sur une date passée.** : Synchronisez en zone couverte pour actualiser les chiffres ; seuls les sites et modules autorisés par votre rôle s’affichent. (`/synchronisation`)
 
 **Ensuite**
 
@@ -477,6 +551,10 @@ Vos comptes clients : recherche par nom ou téléphone, filtre par stade, procha
 | Chercher un client | Nom, téléphone, stade du pipeline. | Responsable commercial, Commercial terrain, Commercial sédentaire | — |
 | Ajouter un prospect | Un nouveau contact rencontré. | Responsable commercial, Commercial terrain, Commercial sédentaire, Vendeur de point de vente, Responsable de ferme | — |
 
+**En cas de blocage ou de restriction**
+
+- **Le portefeuille est vide ou un client suivi manque à la liste.** : Lancez une synchronisation en zone couverte ; si le client est rattaché à un collègue, demandez au Responsable commercial sa réaffectation. (`/clients/reaffecter`)
+
 #### Nouveau prospect
 
 `/clients/nouveau` · ECR-CRM-02 · Responsable commercial, Commercial terrain, Commercial sédentaire, Vendeur de point de vente, Responsable de ferme · utilisable hors ligne
@@ -486,6 +564,10 @@ Enregistrer un contact : nom, téléphone ou position, zone et source. Un doublo
 | Action | Ce qu’elle fait | Qui | Réseau |
 |---|---|---|---|
 | Créer le prospect | Peu de champs obligatoires ; possible sans réseau. | Responsable commercial, Commercial terrain, Commercial sédentaire, Vendeur de point de vente, Responsable de ferme | — |
+
+**En cas de blocage ou de restriction**
+
+- **Un doublon de téléphone ou de nom est signalé à la création.** : Cherchez ce client dans Mon portefeuille : s’il appartient à un autre commercial, demandez au Responsable commercial sa réaffectation. (`/clients`)
 
 **Ensuite**
 
@@ -501,6 +583,10 @@ Noter une visite : le compte, le résultat (obligatoire), un commentaire et la p
 |---|---|---|---|
 | Enregistrer la visite | Les signalements (hors session, loin du compte) sont annoncés avant l’envoi. | Responsable commercial, Commercial terrain | — |
 
+**En cas de blocage ou de restriction**
+
+- **La visite signale « hors session de travail » ou « client absent ».** : Prenez service avant de partir en tournée et synchronisez votre appareil pour retrouver vos comptes. (`/service`)
+
 #### Réaffectation de clients
 
 `/clients/reaffecter` · ECR-CRM-06 · Responsable commercial, Direction · en ligne
@@ -510,6 +596,10 @@ Confier des comptes clients à un autre commercial actif, avec un motif. Lecture
 | Action | Ce qu’elle fait | Qui | Réseau |
 |---|---|---|---|
 | Réaffecter | Filtrez par titulaire, stade ou texte, choisissez les comptes puis le nouveau commercial. | Responsable commercial, Direction | en ligne |
+
+**En cas de blocage ou de restriction**
+
+- **Le nouveau commercial n’apparaît pas ou la réaffectation est impossible hors ligne.** : La réaffectation exige du réseau et que le commercial soit actif sur un rôle commercial dans Comptes et rôles. (`/administration/utilisateurs`)
 
 #### Mes objectifs
 
@@ -532,6 +622,10 @@ Fixer les objectifs d’un commercial, d’une équipe ou d’un site, avec cont
 | Définir un objectif | La Direction fixe par site, équipe ou commercial ; le responsable commercial pour lui-même et son équipe. | Responsable commercial, Direction | en ligne |
 | Annuler un objectif | Un objectif annulé reste à l’historique. | Responsable commercial, Direction | en ligne |
 
+**En cas de blocage ou de restriction**
+
+- **L’objectif est refusé pour chevauchement de période ou périmètre interdit.** : Annulez l’objectif qui se chevauche sur la même période ou choisissez une cible de votre équipe/site.
+
 #### Prendre service
 
 `/service` · ECR-TER-01 · Responsable commercial, Commercial terrain · utilisable hors ligne
@@ -542,6 +636,10 @@ Pointer votre arrivée sur le terrain (position relevée, zone reconnue) puis vo
 |---|---|---|---|
 | Prendre service | Après des refus répétés (hors zone, position imprécise), une dérogation motivée ouvre une session en attente de validation. | Responsable commercial, Commercial terrain | — |
 | Terminer le service | La session se ferme ; à défaut, elle est close à 23 h 59. | Responsable commercial, Commercial terrain | — |
+
+**En cas de blocage ou de restriction**
+
+- **La prise de service est refusée (position imprécise ou hors zone).** : Activez la géolocalisation du téléphone en extérieur ; après des refus répétés, utilisez la demande de dérogation motivée (validée par votre supérieur).
 
 #### Présences et activité de l’équipe
 
@@ -575,6 +673,10 @@ Les ventes, les visites, les objectifs et le portefeuille de votre périmètre c
 | Lire les indicateurs | Choisissez la période ; chaque indicateur peut mener aux opérations qui l’expliquent. Hors ligne, le dernier instantané reste affiché. | Responsable commercial, Direction, Supervision consultative, Finance, Commercial terrain, Commercial sédentaire | — |
 | Ouvrir l’explorateur | Pour descendre d’un indicateur jusqu’aux opérations sources (selon vos droits). | Responsable commercial, Direction, Supervision consultative, Finance, Commercial terrain, Commercial sédentaire | — |
 
+**En cas de blocage ou de restriction**
+
+- **Les indicateurs n’apparaissent pas ou restent sur une date passée.** : Synchronisez en zone couverte pour actualiser les chiffres ; seuls les sites et modules autorisés par votre rôle s’affichent. (`/synchronisation`)
+
 ### Achats
 
 #### Demandes d’achat
@@ -588,6 +690,10 @@ Exprimer un besoin (aliment, médicaments, matériel) et suivre la réponse du r
 | Faire une demande d’achat | Site demandeur, produits, quantités et justification. Possible sans réseau. | Direction, Responsable production, Responsable de ferme, Magasinier, Responsable achats, Finance, Administrateur | — |
 | Suivre mes demandes | État de chaque demande : soumise, approuvée, refusée, annulée. | Direction, Responsable production, Responsable de ferme, Magasinier, Responsable achats, Finance, Administrateur | — |
 | Instruire les demandes | Les demandes à décider arrivent dans la file Validations. | Responsable achats | — |
+
+**En cas de blocage ou de restriction**
+
+- **La demande reste bloquée en attente ou a été refusée.** : Vérifiez l’état de validation auprès du Responsable achats et consultez son motif de refus dans la file des demandes. (`/validations`)
 
 **Ensuite**
 
@@ -605,6 +711,10 @@ La fiche des fournisseurs : coordonnées, produits fournis, état actif ou non. 
 | Modifier une fiche | Mettre à jour les coordonnées ou les produits. | Responsable achats | en ligne |
 | Désactiver ou réactiver | Un fournisseur désactivé n’apparaît plus dans les nouveaux bons de commande ; son historique reste. | Responsable achats | en ligne |
 
+**En cas de blocage ou de restriction**
+
+- **Le fournisseur cherché n’apparaît pas lors d’une commande ou d’une réception.** : Vérifiez en ligne qu’il est créé et actif ici ; réactivez sa fiche si besoin.
+
 #### Bons de commande
 
 `/achats/bons-de-commande` · ECR-APP-03 · Responsable achats · en ligne
@@ -617,6 +727,10 @@ Commander auprès d’un fournisseur ce que les demandes ont approuvé, suivre l
 | Modifier et soumettre | Un bon se modifie tant qu’il n’est pas envoyé ; il se soumet à validation si besoin. | Responsable achats | en ligne |
 | Marquer comme envoyé | Une fois transmis au fournisseur. | Responsable achats | en ligne |
 | Annuler ou clore le reliquat | Annuler un bon, ou clore ce qui n’a pas été livré. | Responsable achats | en ligne |
+
+**En cas de blocage ou de restriction**
+
+- **Le bon ne peut pas être marqué envoyé ou réceptionné sur le site.** : Si le montant dépasse le seuil, attendez l’approbation de la Direction dans Validations ; s’il manque un produit ou fournisseur, créez-le d’abord. (`/validations`)
 
 **Ensuite**
 
@@ -639,6 +753,10 @@ Faire entrer en stock ce qu’un fournisseur a livré : les bons de commande att
 | Réceptionner un bon de commande | Touchez le bon : pour chaque ligne, quantités livrée, rejetée et acceptée ; photo du bon de livraison. | Magasinier, Responsable de ferme, Responsable production, Administrateur | — |
 | Réceptionner sans bon de commande | Fournisseur, produits et prix unitaire (obligatoire) ; pour un produit suivi par lot, le code du lot fournisseur. Revue ensuite par les Achats. | Magasinier, Responsable de ferme, Responsable production, Administrateur | — |
 
+**En cas de blocage ou de restriction**
+
+- **Le bon de commande attendu n’apparaît pas sur votre site.** : Vérifiez auprès des Achats que le bon est marqué « Envoyé » et destiné à votre site. Pour un achat comptant urgent (animaux, aliment), utilisez « Réception sans bon de commande ». (`/achats/receptions/sans-bon`)
+
 **Ensuite**
 
 - Nouveau lot (`/production/nouveau-lot`) — pour faire entrer des animaux réceptionnés dans un lot
@@ -653,6 +771,10 @@ Pour chaque bon de commande : commandé, livré, accepté, facturé, payé. L’
 | Action | Ce qu’elle fait | Qui | Réseau |
 |---|---|---|---|
 | Suivre un bon de commande de bout en bout | Les écarts entre quantités et montants sont signalés. | Responsable achats, Finance, Direction, Supervision consultative | en ligne |
+
+**En cas de blocage ou de restriction**
+
+- **Un écart de quantité ou de montant empêche la validation de facture.** : Ouvrez Factures fournisseurs pour contester ou ajuster avec le fournisseur, ou vérifiez s’il reste une réception non saisie. (`/finance/factures`)
 
 **Ensuite**
 
@@ -682,6 +804,10 @@ Vos lots d’élevage actifs ou en vente, avec l’âge, l’effectif et les sai
 | Envoyer un lot à la vente | Déclarer un lot prêt à la vente et envoyer les animaux vers un magasin ou un point de vente. | Responsable de ferme, Responsable production, Administrateur | — |
 | Consulter la fiche d’un lot | Effectif, mortalité, indicateurs, coûts, ventes et marge, y compris pour un lot clôturé. C’est aussi là que l’on clôture ou annule un lot, et que l’on annule une entrée ou une pesée. | Responsable production, Direction, Supervision consultative, Administrateur | — |
 
+**En cas de blocage ou de restriction**
+
+- **Aucun lot actif n’apparaît dans la liste.** : Vérifiez dans « Lots planifiés » ci-dessous s’il faut d’abord y faire entrer des animaux, ou créez un lot depuis « Nouveau lot ». Pour un élevage déjà démarré avant l’application, utilisez l’onglet « Reprise d’un lot ». (`/production/nouveau-lot`)
+
 **Ensuite**
 
 - Nouveau lot (`/production/nouveau-lot`) — quand aucun lot n’est ouvert
@@ -706,6 +832,11 @@ Trois rubriques : « Nouveau lot » crée le lot, « Entrée dans un lot » y fa
 | Reprendre un lot déjà en élevage | Rubrique « Reprise d’un lot » : date de mise en place réelle, effectif repris à la date d’arrêt et valeur totale du lot (animaux, aliments, soins déjà engagés). La Direction valide la déclaration : le lot n’apparaît qu’après sa validation, et une reprise comptabilisée ne s’annule pas. | Responsable production, Administrateur | — |
 | Annuler une entrée ou un lot | Depuis la fiche du lot, en ligne : une entrée s’annule (les animaux retournent à leur origine) ; un lot planifié et vide s’annule ; un lot actif se clôture. | Responsable production, Direction, Supervision consultative, Administrateur | en ligne |
 
+**En cas de blocage ou de restriction**
+
+- **Aucune ferme, bâtiment ou produit biologique n’est proposé.** : Vérifiez avec l’Administrateur que la ferme et ses bâtiments existent dans Organisation et que le produit « suivi par lot » existe au Catalogue. (`/administration/organisation`)
+- **Le lot reste planifié ou l’entrée d’animaux signale un stock nul.** : Enregistrez d’abord la réception des animaux sur la ferme (Réception sans bon de commande ou éclosion), puis faites l’entrée dans le lot. (`/achats/receptions/sans-bon`)
+
 **Ensuite**
 
 - Saisie du jour (`/production/lots`) — une fois les animaux entrés, le lot est actif
@@ -726,6 +857,10 @@ Le relevé d’un lot de pondeuses ou de reproducteurs pour un jour : œufs coll
 | Enregistrer une collecte | Lot, jour (pas après aujourd’hui), emplacement de stockage, quantités. Possible sans réseau. | Responsable production, Responsable de ferme, Administrateur | — |
 | Annuler une collecte saisie par erreur | La liste « Collectes récentes » propose « Annuler » : les œufs sortent du stock et du coût du lot. Impossible si ces œufs ont déjà été vendus, transférés ou mis à couver. | Responsable production, Responsable de ferme, Administrateur | — |
 | Mettre des œufs à couver | Les œufs « à couver » se mettent en incubateur depuis l’écran des incubations. | Responsable de ferme, Responsable production, Administrateur | — |
+
+**En cas de blocage ou de restriction**
+
+- **Le bouton d’enregistrement reste bloqué ou la répartition est refusée.** : Vérifiez que la somme des œufs cassés, non conformes, à couver et commercialisables par calibre est exactement égale au total collecté et qu’un magasin de destination est choisi.
 
 **Ensuite**
 
@@ -751,6 +886,10 @@ Le suivi des lots d’incubation de la ferme : mise en incubateur, mirage, trans
 | Enregistrer l’éclosion | Poussins éclos et pertes : les poussins entrent en stock, prêts à être mis en place dans un lot. | Responsable de ferme, Responsable production, Administrateur | — |
 | Déclarer un lot perdu | Perte totale d’un lot d’incubation (annulation, en ligne). | Responsable de ferme, Responsable production, Administrateur | en ligne |
 
+**En cas de blocage ou de restriction**
+
+- **Aucun incubateur, éclosoir ou œuf à couver n’est proposé.** : Enregistrez d’abord la collecte ou la réception des œufs à couver, puis vérifiez avec l’Administrateur que l’incubateur et l’éclosoir existent sur la ferme. (`/production/collecte`)
+
 **Ensuite**
 
 - Nouveau lot (`/production/nouveau-lot`) — pour mettre les poussins éclos en place dans un nouveau lot
@@ -769,6 +908,10 @@ Deux choses : déclarer qu’un lot est prêt à la vente (le lot passe « en ve
 |---|---|---|---|
 | Déclarer le lot prêt à la vente | Le lot passe de « actif » à « en vente » (et inversement). Réservé à qui gère les lots. | Responsable production, Administrateur | — |
 | Envoyer des animaux vers la vente | Bâtiment d’origine, destination, nombre de têtes, transporteur et note. Le destinataire reçoit le transfert sur son téléphone. | Responsable de ferme, Responsable production, Administrateur | — |
+
+**En cas de blocage ou de restriction**
+
+- **Impossible d’envoyer plus d’animaux ou aucune destination n’apparaît.** : Passez d’abord le lot au statut « En vente », ne dépassez pas l’effectif disponible du bâtiment et demandez à l’Administrateur si le magasin ou point de vente destinataire manque. (`/administration/organisation`)
 
 **Ensuite**
 
@@ -793,6 +936,10 @@ Tout ce qu’il faut savoir d’un lot : effectif, mortalité, indicateurs (mort
 | Annuler un lot planifié | Seul un lot sans aucune entrée s’annule ; il faut un motif. | Responsable production, Administrateur | en ligne |
 | Annuler une entrée ou une pesée | Dans les listes « Entrées » et « Pesées » : les animaux d’une entrée retournent à leur origine, une pesée n’est plus comptée ; il faut un motif. | Responsable production, Administrateur | en ligne |
 
+**En cas de blocage ou de restriction**
+
+- **La clôture du lot est refusée.** : Sortez ou déclarez d’abord tous les animaux restants, puis faites approuver les mortalités encore en attente dans Validations avant de clôturer. (`/validations`)
+
 **Ensuite**
 
 - Lots de production (`/production/lots`) — retour à la liste des lots
@@ -807,6 +954,10 @@ Les effectifs, la mortalité, les performances des lots et la ponte de votre pé
 |---|---|---|---|
 | Lire les indicateurs | Choisissez la période ; chaque indicateur peut mener aux opérations qui l’expliquent. Hors ligne, le dernier instantané reste affiché. | Responsable production, Responsable de ferme, Direction, Supervision consultative, Finance, Administrateur | — |
 | Ouvrir l’explorateur | Pour descendre d’un indicateur jusqu’aux opérations sources (selon vos droits). | Responsable production, Responsable de ferme, Direction, Supervision consultative, Finance, Administrateur | — |
+
+**En cas de blocage ou de restriction**
+
+- **Les indicateurs n’apparaissent pas ou restent sur une date passée.** : Synchronisez en zone couverte pour actualiser les chiffres ; seuls les sites et modules autorisés par votre rôle s’affichent. (`/synchronisation`)
 
 **Ensuite**
 
@@ -825,6 +976,10 @@ Ce que les clients doivent : encours du jour (total, échu, à échoir, échu pa
 | Repérer les retards | Filtrez par échéance, tranche ou site ; les ventes d’un groupe se déplient à la demande. | Finance, Direction, Supervision consultative, Responsable commercial | en ligne |
 | Encaisser | « Encaisser » et « Encaisser le reste dû » mènent à l’encaissement du client. | Responsable commercial, Commercial terrain, Commercial sédentaire, Vendeur de point de vente, Responsable de ferme, Finance | — |
 
+**En cas de blocage ou de restriction**
+
+- **Aucune action d’encaissement n’est active ou les créances sont figées.** : Vérifiez le réseau pour actualiser les montants et, si vous n’avez pas le droit d’encaissement, orientez le règlement vers le vendeur PDV ou la Finance. (`/encaisser`)
+
 #### Dépenses
 
 `/finance/depenses` · ECR-FIN-02 · Direction, Responsable commercial, Commercial terrain, Commercial sédentaire, Vendeur de point de vente, Responsable production, Responsable de ferme, Magasinier, Responsable achats, Finance · utilisable hors ligne
@@ -838,6 +993,10 @@ Saisir une dépense (transport, carburant, frais de la ferme) payée maintenant 
 | Payer une dépense à payer | Réservé à la Finance, en ligne. | Finance | en ligne |
 | Annuler la dépense d’un autre | Pour les rôles qui approuvent les dépenses. | Direction, Finance, Responsable production | en ligne |
 
+**En cas de blocage ou de restriction**
+
+- **La saisie d’une dépense est bloquée (caisse, justificatif ou montant).** : Si la dépense est payée en espèces par une caisse, vérifiez que la caisse est ouverte ; joignez la photo du justificatif si la politique l’exige, ou choisissez « À payer par la Finance ». (`/caisse`)
+
 #### Factures fournisseurs
 
 `/finance/factures` · ECR-FIN-03 · Direction, Supervision consultative, Responsable achats, Finance · en ligne
@@ -850,6 +1009,10 @@ Les dettes fournisseurs (dette, échu, avances, retards) et les factures par sta
 | Contester, approuver ou annuler | Jamais sa propre facture. | Direction, Finance | en ligne |
 | Suivre les dettes | Lecture seule pour le responsable des achats. | Direction, Supervision consultative, Responsable achats, Finance | en ligne |
 
+**En cas de blocage ou de restriction**
+
+- **La facture présente un écart de rapprochement ou ne peut pas être approuvée.** : Comparez le bon de commande, la réception et la facture dans Rapprochement et vérifiez qu’un autre approbateur valide si vous l’avez saisie. (`/achats/rapprochement`)
+
 #### Paiements fournisseurs
 
 `/finance/paiements` · ECR-FIN-04 · Direction, Supervision consultative, Responsable achats, Finance · en ligne
@@ -861,6 +1024,10 @@ Payer les fournisseurs, enregistrer et affecter les avances. Un paiement au-del�
 | Saisir un paiement | Fournisseur, moyen, compte, référence, factures concernées. | Finance | en ligne |
 | Affecter une avance | Imputer une avance à des factures. | Finance | en ligne |
 | Décider d’un paiement | Dans la file des validations, pour la Direction. | Direction | — |
+
+**En cas de blocage ou de restriction**
+
+- **Le paiement dépasse le solde ou reste en attente.** : Vérifiez que la facture est approuvée ; au-dessus du seuil configuré, le décaissement attend la validation de la Direction dans Validations. (`/validations`)
 
 #### Trésorerie
 
@@ -875,6 +1042,10 @@ Sessions de caisse à valider, écarts de remise à clore, remises en transit, d
 | Recevoir une remise en transit | La Finance reçoit les fonds remis. | Finance, Direction | en ligne |
 | Consulter les comptes | Soldes et mouvements de chaque compte. | Finance, Direction | en ligne |
 
+**En cas de blocage ou de restriction**
+
+- **Un écart de caisse ou de remise bloque la clôture.** : Contrôlez le comptage déclaré avec le détenteur de la caisse, puis validez ou imputez l’écart avec un motif explicite.
+
 #### Coûts et marges
 
 `/finance/couts-et-marges` · ECR-FIN-06 · Finance, Direction, Supervision consultative · en ligne
@@ -886,6 +1057,10 @@ Lecture seule : vue d’ensemble de la période (ventes et marge brute, encaiss�
 | Analyser une période | Mois, semaine, jour, année ou dates libres. | Finance, Direction, Supervision consultative | en ligne |
 | Ouvrir la fiche d’un lot | Détail des coûts et de la marge d’un lot. | Responsable production, Direction, Supervision consultative, Administrateur | — |
 
+**En cas de blocage ou de restriction**
+
+- **Les montants ne s’affichent pas ou affichent zéro.** : Cet écran exige le réseau et le droit de valorisation. Rapprochez-vous de la Finance ou vérifiez que les réceptions ont bien un prix unitaire. (`/synchronisation`)
+
 #### Tableau finance et trésorerie
 
 `/pilotage/finance` · ECR-ANA-05 · Finance, Direction, Supervision consultative · en ligne
@@ -896,6 +1071,10 @@ Le chiffre d’affaires, l’encaissé, les créances, les dettes et la trésore
 |---|---|---|---|
 | Lire les indicateurs | Choisissez la période ; chaque indicateur peut mener aux opérations qui l’expliquent. En ligne seulement. | Finance, Direction, Supervision consultative | en ligne |
 | Ouvrir l’explorateur | Pour descendre d’un indicateur jusqu’aux opérations sources (selon vos droits). | Finance, Direction, Supervision consultative | — |
+
+**En cas de blocage ou de restriction**
+
+- **Les indicateurs n’apparaissent pas ou restent sur une date passée.** : Cet écran se calcule en direct : vérifiez votre connexion réseau puis rechargez la période. (`/synchronisation`)
 
 ### Général
 
@@ -916,6 +1095,10 @@ Votre page de départ, propre à votre rôle : d’abord ce qui demande une réa
 | Traiter un signal | Un signal (validations en attente, appareils en retard, conflits…) ouvre l’écran qui le règle. | tous | — |
 | Changer de rôle affiché | Avec plusieurs rôles, choisissez celui dont vous voulez les actions. | tous | — |
 
+**En cas de blocage ou de restriction**
+
+- **Un signal rouge ou orange bloque votre travail ou une action attendue manque.** : Touchez directement le signal pour ouvrir l’écran qui règle le problème, ou vérifiez votre rôle auprès de l’Administrateur. (`/alertes`)
+
 **Ensuite**
 
 - Guide et aide (`/aide`) — comprendre l’application et ses parcours
@@ -935,6 +1118,10 @@ Les opérations enregistrées sur ce téléphone et leur envoi au serveur : en a
 | Voir ce qui attend | Chaque opération avec son état ; une opération refusée montre le motif du serveur en langage métier. | tous | — |
 | Synchroniser maintenant | Envoie les opérations en attente et télécharge les nouveautés. | tous | — |
 
+**En cas de blocage ou de restriction**
+
+- **Une opération reste refusée ou en attente après synchronisation.** : Lisez l’explication métier et cliquez sur le lien de réparation affiché sur la ligne refusée (ou escaladez vers la Supervision / Administrateur dans Conflits). (`/synchronisation/conflits`)
+
 #### Alertes et notifications
 
 `/alertes` · ECR-NOT-01 · tous les profils · utilisable hors ligne
@@ -946,6 +1133,10 @@ Les alertes de votre périmètre (stock bas, mortalité élevée, retards, écar
 | Accuser réception d’une alerte | Indique que vous l’avez vue ; possible hors ligne. | tous | — |
 | Résoudre ou écarter une alerte | Avec un motif, en ligne. | tous | en ligne |
 | Régler les règles d’alerte | Seuils et destinataires. | Direction, Administrateur | en ligne |
+
+**En cas de blocage ou de restriction**
+
+- **L’alerte reste ouverte après accusé de réception.** : Accuser réception confirme la lecture ; utilisez le lien « Ouvrir l’écran concerné » sur la carte d’alerte pour corriger l’anomalie, puis résolvez-la en ligne avec un motif.
 
 #### Notes de direction
 
@@ -997,6 +1188,10 @@ Les unités, les catégories, les produits (création, modification du nom, de l
 | Désactiver ou réactiver | Un produit désactivé ne se propose plus ; son historique reste. | Administrateur | en ligne |
 | Ajouter un motif | Pour les listes de motifs des écrans. | Administrateur | en ligne |
 
+**En cas de blocage ou de restriction**
+
+- **Le produit n’apparaît pas en vente, à l’achat ou à la création de lot.** : Cochez les bons usages sur la fiche produit (vendable, achetable, consommable, suivi par lot) et vérifiez qu’il est actif, puis associez une règle de prix si vendable. (`/prix/regles`)
+
 **Ensuite**
 
 - Chargement de données (`/chargement`) — charger beaucoup de produits d’un coup (fichier CSV)
@@ -1015,6 +1210,10 @@ Charger des données par fichier CSV : catégories de produit, produits, fournis
 |---|---|---|---|
 | Charger un fichier | Choisissez le type, déposez le CSV, corrigez les lignes en erreur, puis chargez les lignes prêtes. | Administrateur, Responsable commercial, Finance, Direction | — |
 
+**En cas de blocage ou de restriction**
+
+- **Certaines lignes sont rejetées lors du contrôle CSV.** : Suivez le message sur la ligne en erreur (code site ou produit manquant) et chargez d’abord les entités de base : sites, produits puis stocks et clients. (`/catalogue`)
+
 #### Reporter une pièce papier
 
 `/pieces/report` · ECR-PIE-01 · Responsable commercial, Commercial terrain, Commercial sédentaire, Vendeur de point de vente, Magasinier, Responsable de ferme, Responsable production, Responsable achats, Finance, Administrateur, Direction · utilisable hors ligne
@@ -1024,6 +1223,10 @@ Reporter dans l’application une opération déjà faite sur un carnet à souch
 | Action | Ce qu’elle fait | Qui | Réseau |
 |---|---|---|---|
 | Reporter une pièce | Type de pièce, numéro du carnet, puis les champs de l’opération ; envoyée comme toute opération. | Responsable commercial, Commercial terrain, Commercial sédentaire, Vendeur de point de vente, Magasinier, Responsable de ferme, Responsable production, Responsable achats, Finance, Administrateur, Direction | — |
+
+**En cas de blocage ou de restriction**
+
+- **Le numéro de pièce ou le bouton d’enregistrement est bloqué.** : Vérifiez que ce numéro papier n’a pas déjà été reporté dans le registre des carnets et que la souche est complète (type, site, client/produit et photo si demandée).
 
 #### Présence du personnel
 
@@ -1036,6 +1239,10 @@ Reporter la fiche de présence de la semaine (une feuille par site et par semain
 | Reporter une feuille | Possible sans réseau. | Administrateur, Direction, Responsable production, Responsable de ferme | — |
 | Annuler une feuille | Pour la corriger : annulation motivée puis nouveau report, en ligne. | Administrateur, Direction, Responsable production, Responsable de ferme | en ligne |
 | Imprimer la fiche PT | Dans la mise en page du papier. | Administrateur, Direction, Responsable production, Responsable de ferme | — |
+
+**En cas de blocage ou de restriction**
+
+- **Une feuille existe déjà pour ce site et cette semaine.** : Ouvrez la feuille existante : si une ligne comporte une erreur, annulez-la avec motif (en ligne) puis reportez la version corrigée.
 
 #### Organisation
 
@@ -1053,6 +1260,11 @@ La structure de l’entreprise : sites (fermes, magasins, points de vente), leur
 | Ajouter un emplacement | Dans la fiche d’un site : bâtiment, case, magasin, incubateur, éclosoir… | Administrateur | en ligne |
 | Modifier, déplacer, fermer | Un site, une zone (déplacement), une équipe (fermeture) se corrigent ; rien ne se supprime. | Administrateur | en ligne |
 | Définir un point de vente | Rattache un site de vente à sa source d’approvisionnement. | Administrateur | en ligne |
+
+**En cas de blocage ou de restriction**
+
+- **La création d’un site ou d’un emplacement est impossible hors ligne.** : Revenez en zone couverte et lancez une synchronisation : la structure de l’entreprise se modifie en ligne. (`/synchronisation`)
+- **Le site ou l’emplacement n’apparaît pas chez les utilisateurs.** : Vérifiez que l’affectation du compte pointe bien sur le bon site et demandez à l’utilisateur de synchroniser son appareil. (`/administration/utilisateurs`)
 
 **Ensuite**
 
@@ -1076,21 +1288,31 @@ Créer les comptes, leur donner un ou plusieurs rôles sur un périmètre (globa
 | Réinitialiser un mot de passe | Pour une personne qui l’a oublié. | Administrateur | en ligne |
 | Suspendre ou désactiver | Un compte désactivé ne se connecte plus ; son historique reste. | Administrateur | en ligne |
 
+**En cas de blocage ou de restriction**
+
+- **Aucun site n’est proposé pour affecter un rôle de terrain.** : Créez d’abord la ferme, le magasin ou le point de vente dans Organisation, puis revenez affecter le compte. (`/administration/organisation`)
+- **Une personne a oublié son mot de passe ou son code PIN.** : Réinitialisez le mot de passe ici et transmettez le nouveau mot de passe provisoire : à sa prochaine connexion, elle choisira son mot de passe et son PIN.
+
 **Ensuite**
 
-- Appareils (`/administration/appareils`) — approuver le téléphone de la personne à sa première connexion
+- Appareils (`/administration/appareils`) — suivre les téléphones connectés, les rattacher à un site ou bloquer un accès si besoin
 
 #### Appareils
 
-`/administration/appareils` · ECR-ADM-05 · Direction, Administrateur, Responsable commercial, Responsable production, Responsable de ferme, Magasinier · en ligne
+`/administration/appareils` · ECR-ADM-05 · Direction, Supervision consultative, Administrateur, Responsable commercial, Responsable production, Responsable de ferme, Magasinier · en ligne
 
-Les téléphones et ordinateurs enrôlés : approuver un nouvel appareil, le bloquer, le déclarer perdu ou le rattacher à un site. Un appareil non approuvé ne peut rien envoyer. En ligne.
+Les téléphones et ordinateurs connectés avec un compte : suivre leur activité, les rattacher à un site ou les rendre partagés, et bloquer, déclarer perdu ou retirer un appareil en cas d’incident. Chaque collaborateur se connecte directement avec son identifiant, son mot de passe et son code PIN sans attendre d’approbation préalable (sauf si l’option de validation avant connexion est réactivée dans Paramètres). En ligne.
 
 | Action | Ce qu’elle fait | Qui | Réseau |
 |---|---|---|---|
-| Approuver un appareil | Vérifiez le code court affiché sur l’appareil, puis approuvez. | Direction, Administrateur, Responsable commercial, Responsable production, Responsable de ferme, Magasinier | en ligne |
-| Bloquer ou déclarer perdu | L’appareil ne peut plus rien envoyer ; ses données peuvent être effacées. | Direction, Administrateur, Responsable commercial, Responsable production, Responsable de ferme, Magasinier | en ligne |
-| Rattacher à un site | Définit où l’appareil travaille. | Direction, Administrateur, Responsable commercial, Responsable production, Responsable de ferme, Magasinier | en ligne |
+| Rattacher à un site ou au mode partagé | Définit où l’appareil travaille ou autorise plusieurs opérateurs du même site à s’y connecter. | Direction, Supervision consultative, Administrateur, Responsable commercial, Responsable production, Responsable de ferme, Magasinier | en ligne |
+| Bloquer, déclarer perdu ou retirer | Exclut immédiatement l’appareil : il ne peut plus envoyer ni recevoir de données. | Direction, Supervision consultative, Administrateur, Responsable commercial, Responsable production, Responsable de ferme, Magasinier | en ligne |
+
+**En cas de blocage ou de restriction**
+
+- **Un collaborateur se connecte pour la première fois et demande si son appareil doit être approuvé.** : Aucune attente n’est nécessaire par défaut : avec son identifiant, son mot de passe et son code PIN, son appareil est opérationnel immédiatement. Utilisez cette page seulement pour contrôler, affecter à un site ou bloquer un appareil.
+- **Un message signale qu’un appareil est en attente d’approbation.** : L’option « Approbation préalable des appareils » a été activée dans Paramètres : approuvez l’appareil ici avec son code court, ou désactivez cette contrainte dans Paramètres. (`/administration/parametres`)
+- **Un appareil a été bloqué par erreur.** : L’utilisateur ne peut plus synchroniser : demandez à l’Administrateur de lever le blocage ou connectez le collaborateur sur un nouvel appareil.
 
 #### Validations
 
@@ -1106,6 +1328,11 @@ La file des demandes que vous pouvez décider : mortalités, pertes, écarts d�
 |---|---|---|---|
 | Approuver ou refuser | Ouvrez la demande, lisez le motif et les pièces, puis décidez. Un refus appelle une raison. | Direction, Finance, Responsable commercial, Responsable production, Responsable de ferme, Magasinier, Responsable achats | en ligne |
 
+**En cas de blocage ou de restriction**
+
+- **Le bouton de décision est absent ou la demande n’apparaît pas.** : On ne peut pas approuver sa propre demande (hors Direction) et un rôle n’affiche que son domaine et son site. Demandez au supérieur compétent ou vérifiez l’affectation dans Comptes et rôles. (`/administration/utilisateurs`)
+- **Les validations ne se chargent pas.** : La file des validations exige du réseau : attendez une connexion stable et rechargez l’écran.
+
 #### Paramètres et politiques
 
 `/administration/parametres` · ECR-ADM-07 · Direction, Administrateur · en ligne
@@ -1116,6 +1343,10 @@ Trois onglets : les paramètres système (seuils, délais, interrupteurs, par do
 |---|---|---|---|
 | Modifier un paramètre | La valeur est contrôlée selon ses bornes ; l’historique de la clé reste consultable. | Direction, Administrateur | en ligne |
 | Modifier une politique de contrôle | Nouvelle version : photo, commentaire, validation exigés ou non, approbateur. | Direction, Administrateur | en ligne |
+
+**En cas de blocage ou de restriction**
+
+- **La valeur saisie est refusée ou l’onglet Archive n’est pas disponible.** : Respectez les bornes affichées sous le paramètre. L’archive et la purge des photos sont réservées à l’Administrateur, en ligne uniquement.
 
 #### Droits des rôles
 
@@ -1145,13 +1376,13 @@ La trace de tout ce qui a été fait : qui, quand, quoi, avant et après. Recher
 
 #### Supervision de la synchronisation
 
-`/synchronisation/supervision` · ECR-SYN-02 · Administrateur, Direction, Supervision consultative · en ligne
+`/synchronisation/supervision` · ECR-SYN-02 · Administrateur, Direction, Supervision consultative, Responsable commercial, Responsable production, Responsable de ferme, Magasinier · en ligne
 
 La fraîcheur de chaque appareil (dernier envoi, dernier téléchargement, dernier contact) et les files d’opérations en attente qu’il a signalées. En ligne.
 
 | Action | Ce qu’elle fait | Qui | Réseau |
 |---|---|---|---|
-| Repérer un appareil en retard | Filtre « en retard » ; mène à la file des conflits. | Administrateur, Direction, Supervision consultative | en ligne |
+| Repérer un appareil en retard | Filtre « en retard » ; mène à la file des conflits. | Administrateur, Direction, Supervision consultative, Responsable commercial, Responsable production, Responsable de ferme, Magasinier | en ligne |
 
 **Ensuite**
 
@@ -1167,6 +1398,10 @@ Les opérations faites hors ligne que le serveur a appliquées avec un signaleme
 |---|---|---|---|
 | Clore un conflit | Avec un motif : résolu ou écarté. | Direction, Administrateur, Finance, Responsable commercial, Responsable production, Responsable de ferme, Magasinier, Responsable achats | en ligne |
 
+**En cas de blocage ou de restriction**
+
+- **Une opération terrain est en conflit et bloque ou signale une anomalie.** : Vérifiez si l’état réel a déjà été saisi (doublon), s’il manque du stock à transférer ou si le lot est déjà clôturé, puis régularisez l’état avant de clore le conflit avec un motif. (`/stock`)
+
 #### Tour de contrôle
 
 `/pilotage/direction` · ECR-ANA-01 · Direction, Supervision consultative · utilisable hors ligne
@@ -1177,6 +1412,10 @@ La vue d’ensemble de la Direction : production, stock, distribution, ventes, f
 |---|---|---|---|
 | Lire les indicateurs | Choisissez la période ; chaque indicateur peut mener aux opérations qui l’expliquent. Hors ligne, le dernier instantané reste affiché. | Direction, Supervision consultative | — |
 | Ouvrir l’explorateur | Pour descendre d’un indicateur jusqu’aux opérations sources (selon vos droits). | Direction, Supervision consultative | — |
+
+**En cas de blocage ou de restriction**
+
+- **Les indicateurs n’apparaissent pas ou restent sur une date passée.** : Synchronisez en zone couverte pour actualiser les chiffres ; seuls les sites et modules autorisés par votre rôle s’affichent. (`/synchronisation`)
 
 **Ensuite**
 
@@ -1193,6 +1432,10 @@ Interroger les jeux de données du catalogue analytique : filtrer, trier, groupe
 | Explorer un jeu de données | Choisissez le jeu, les colonnes, les filtres et le regroupement. | Direction, Supervision consultative, Responsable commercial, Responsable production, Responsable achats, Finance | en ligne |
 | Enregistrer une vue | Garde vos réglages ; partageable à une équipe selon vos droits. | Direction, Supervision consultative, Responsable commercial, Responsable production, Responsable achats, Finance | en ligne |
 | Exporter en CSV ou XLSX | Chaque export est inscrit au journal d’audit. | Direction, Supervision consultative, Responsable commercial, Responsable production, Responsable achats, Finance | en ligne |
+
+**En cas de blocage ou de restriction**
+
+- **Un jeu de données ou un export n’est pas disponible.** : Vérifiez le réseau et le périmètre de votre rôle ; demandez à l’Administrateur si un droit de lecture ou d’export manque. (`/administration/droits-des-roles`)
 
 ### Pages de détail
 
@@ -1226,6 +1469,11 @@ Les quatre saisies de la journée d’un lot : mortalité, aliment et intrants, 
 | Noter une observation | Un constat daté (sanitaire, comportement, environnement, incident) avec sa gravité. | Responsable production, Responsable de ferme, Administrateur | — |
 | Collecte d’œufs, sortie vers la vente, fiche du lot | Les trois liens en haut de page mènent aux écrans voisins du même lot. | Responsable production, Responsable de ferme, Administrateur | — |
 | Corriger une erreur | Une pesée se corrige depuis la fiche du lot (annulation, en ligne) ; une collecte d’œufs depuis l’écran de collecte ; une mortalité refusée par le validateur revient au lot. | Responsable production, Direction, Supervision consultative, Administrateur | — |
+
+**En cas de blocage ou de restriction**
+
+- **Le formulaire d’aliment ou d’intrant indique un stock insuffisant sur la ferme.** : Réceptionnez la livraison ou transférez le sac depuis le magasin central vers le magasin de la ferme avant de saisir la consommation. (`/stock`)
+- **Impossible d’enregistrer une saisie sur ce lot.** : Un lot planifié sans animaux doit d’abord recevoir une entrée ; un lot clôturé n’accepte plus de saisie. Vérifiez le statut sur la Fiche du lot. (`/production/fiche`)
 
 **Ensuite**
 
@@ -1296,6 +1544,10 @@ Enregistrer un achat comptant livré sans bon de commande : poussins, porcelets,
 |---|---|---|---|
 | Enregistrer la réception | Fournisseur, produits, quantités, prix unitaires, emplacement de réception. | Magasinier, Responsable de ferme, Responsable production, Administrateur | — |
 
+**En cas de blocage ou de restriction**
+
+- **Le fournisseur, le produit ou le code lot fournisseur manque.** : Faites créer le fournisseur par les Achats et le produit achetable dans le Catalogue par l’Administrateur ; le prix unitaire est obligatoire pour valoriser le stock. (`/achats/fournisseurs`)
+
 **Ensuite**
 
 - Nouveau lot (`/production/nouveau-lot`) — pour faire entrer les animaux réceptionnés dans un lot
@@ -1334,6 +1586,10 @@ Saisir les quantités remises au client, ligne par ligne, avec le nom de la pers
 |---|---|---|---|
 | Enregistrer la livraison | Quantités plafonnées à ce qui est vendu et pas encore livré. | Responsable commercial, Commercial terrain, Commercial sédentaire, Vendeur de point de vente, Magasinier | — |
 | Encaisser le reste dû | Mène à l’encaissement du client. | Responsable commercial, Commercial terrain, Commercial sédentaire, Vendeur de point de vente, Responsable de ferme, Finance | — |
+
+**En cas de blocage ou de restriction**
+
+- **La livraison est refusée par le serveur parce que la commande n’est pas soldée.** : Encaissez d’abord le reste dû sur le compte client (ou faites activer le crédit client par le Responsable commercial / Direction), puis relancez la livraison. (`/encaisser`)
 
 #### Fiche client
 
@@ -1447,10 +1703,10 @@ Une croix indique que le menu propose la page au rôle. Le serveur revérifie ch
 | Tableau finance et trésorerie (`/pilotage/finance`) | × |  |  |  |  |  |  |  |  |  | × | × |
 | Accueil (`/`) | × | × | × | × | × | × | × | × | × | × | × | × |
 | Synchronisation (`/synchronisation`) | × | × | × | × | × | × | × | × | × | × | × | × |
-| Supervision de la synchronisation (`/synchronisation/supervision`) | × | × |  |  |  |  |  |  |  |  |  | × |
+| Supervision de la synchronisation (`/synchronisation/supervision`) | × | × | × |  |  |  | × | × | × |  |  | × |
 | Conflits de synchronisation (`/synchronisation/conflits`) | × | × | × |  |  |  | × | × | × | × | × |  |
 | Catalogue (`/catalogue`) |  | × |  |  |  |  |  |  |  |  |  |  |
-| Appareils (`/administration/appareils`) | × | × | × |  |  |  | × | × | × |  |  |  |
+| Appareils (`/administration/appareils`) | × | × | × |  |  |  | × | × | × |  |  | × |
 | Validations (`/validations`) | × |  | × |  |  |  | × | × | × | × | × |  |
 | Comptes et rôles (`/administration/utilisateurs`) |  | × |  |  |  |  |  |  |  |  |  |  |
 | Organisation (`/administration/organisation`) |  | × |  |  |  |  |  |  |  |  |  |  |

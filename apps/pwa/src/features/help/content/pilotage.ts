@@ -32,6 +32,15 @@ const dashboard = (
     ),
   ],
   next,
+  ifBlocked: [
+    {
+      symptom: 'Les indicateurs n’apparaissent pas ou restent sur une date passée.',
+      fix: offline
+        ? 'Synchronisez en zone couverte pour actualiser les chiffres ; seuls les sites et modules autorisés par votre rôle s’affichent.'
+        : 'Cet écran se calcule en direct : vérifiez votre connexion réseau puis rechargez la période.',
+      to: ROUTES.sync,
+    },
+  ],
 });
 
 export const PILOTAGE_HELP: readonly ScreenHelp[] = [
@@ -89,6 +98,13 @@ export const PILOTAGE_HELP: readonly ScreenHelp[] = [
       act('export', 'Exporter en CSV ou XLSX', 'Chaque export est inscrit au journal d’audit.', {
         online: true,
       }),
+    ],
+    ifBlocked: [
+      {
+        symptom: 'Un jeu de données ou un export n’est pas disponible.',
+        fix: 'Vérifiez le réseau et le périmètre de votre rôle ; demandez à l’Administrateur si un droit de lecture ou d’export manque.',
+        to: ROUTES.rolePermissions,
+      },
     ],
   },
 ];

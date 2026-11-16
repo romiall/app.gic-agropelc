@@ -362,7 +362,11 @@ export function SyncConflictsScreen() {
                 {conflict.status === 'OPEN' && managedElsewhere ? (
                   <p className="adm-note is-warn">
                     {t('sync_conflicts.managed_elsewhere')}{' '}
-                    <LinkButton to={ROUTES.approvals} variant="tonal" size="sm">
+                    <LinkButton
+                      to={`${ROUTES.approvals}?types=PAYMENT_DUPLICATE`}
+                      variant="tonal"
+                      size="sm"
+                    >
                       {t('nav.screens.approvals')}
                     </LinkButton>
                   </p>

@@ -22,6 +22,7 @@ import {
   Badge,
   Banner,
   Button,
+  LinkButton,
   Card,
   Field,
   Input,
@@ -38,6 +39,7 @@ import { useAuth } from '../auth/AuthContext.js';
 import { PhotoField } from '../attachments/PhotoField.js';
 import type { PreparedPhoto } from '../attachments/photo.js';
 import { useRememberedNavigation } from '../navigation/navigation-store.js';
+import { ROUTES } from '../../app/screens.js';
 import { useSalesReferences } from '../sales/references.js';
 import { formatDateTime } from '../home/format-home.js';
 import { formatMoney } from '../sales/format.js';
@@ -412,7 +414,7 @@ export function PaperSlipReportScreen() {
                   <Banner tone="warn">
                     {t(
                       'piece.duplicate_warning',
-                      'Numéro déjà saisi : cette référence existe déjà sur cet appareil. Le doublon sera signalé sans être rejeté (BR-SYN-007).',
+                      'Numéro déjà saisi : cette référence existe déjà sur cet appareil. Le doublon sera signalé sans être rejeté.',
                     )}
                   </Banner>
                 </div>
@@ -581,7 +583,14 @@ export function PaperSlipReportScreen() {
           </div>
 
           {continuity.duplicates.length > 0 ? (
-            <Banner tone="warn">
+            <Banner
+              tone="warn"
+              action={
+                <LinkButton to={ROUTES.sync} variant="tonal" size="sm">
+                  {t('sync.open_sync')}
+                </LinkButton>
+              }
+            >
               {t('piece.duplicates_summary', {
                 refs: continuity.duplicates.map((d) => `${d.ref} (${d.count}x)`).join(', '),
                 defaultValue: `Doublons détectés : ${continuity.duplicates.map((d) => `${d.ref} (${d.count}x)`).join(', ')}.`,
@@ -590,7 +599,14 @@ export function PaperSlipReportScreen() {
           ) : null}
 
           {continuity.missingCount > 0 ? (
-            <Banner tone="info">
+            <Banner
+              tone="info"
+              action={
+                <Button variant="tonal" size="sm" onClick={() => setActiveTab('entry')}>
+                  {t('piece.complete_missing', 'Saisir une pièce manquante')}
+                </Button>
+              }
+            >
               {t('piece.gaps_summary', {
                 gaps: continuity.missing
                   .map(

@@ -12,6 +12,7 @@
  */
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
+import { useSearchParams } from 'react-router-dom';
 import { businessDayOf } from '@gic/domain';
 import { holdsAnyRole, ROLE_SETS, ROUTES } from '../../app/screens.js';
 import {
@@ -184,7 +185,13 @@ export function ReceivablesScreen() {
     familyReloadKey(payments ?? [], userId),
   );
   useRefreshOnVisible(read.retry);
-  const [view, setView] = useState<ReceivableView>('ALL');
+  const [searchParams] = useSearchParams();
+  const [view, setView] = useState<ReceivableView>(() => {
+    const requested = searchParams.get('vue');
+    return requested && (RECEIVABLE_VIEWS as readonly string[]).includes(requested)
+      ? (requested as ReceivableView)
+      : 'ALL';
+  });
   const [siteId, setSiteId] = useState('');
   const [grouping, setGrouping] = useState<ReceivableGrouping>('customer');
   const [opened, setOpened] = useState<ReadonlySet<string>>(new Set());

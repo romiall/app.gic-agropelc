@@ -493,6 +493,9 @@ export const SYSTEM_SETTINGS: readonly SystemSettingSeed[] = [
     isClientVisible: false,
     ref: 'AV-387',
   },
+  // AV-557 : l'administrateur peut exiger l'approbation préalable des nouveaux appareils ; désactivé par défaut
+  // (connexion directe avec identifiant + mot de passe + PIN, contrôle et exclusion d'appareil conservés).
+  { key: 'identity.device_approval_required', value: false, isClientVisible: false, ref: 'AV-557' },
   // AV-296 (b) : appareil non partagé réservé au compte qui l'a connecté ; faux (comportement d'avant) tant que le
   // porteur n'a pas tranché.
   { key: 'identity.device_bound_to_enroller', value: false, isClientVisible: false, ref: 'AV-296' },

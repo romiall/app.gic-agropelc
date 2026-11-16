@@ -39,7 +39,7 @@ export interface DeviceView {
 }
 
 export type DeviceFilter = 'PENDING' | 'ACTIVE' | 'BLOCKED' | 'ALL';
-export const DEVICE_FILTERS: readonly DeviceFilter[] = ['PENDING', 'ACTIVE', 'BLOCKED', 'ALL'];
+export const DEVICE_FILTERS: readonly DeviceFilter[] = ['ACTIVE', 'BLOCKED', 'PENDING', 'ALL'];
 
 export type DeviceAction =
   'APPROVE' | 'REFUSE' | 'BLOCK' | 'UNBLOCK' | 'LOST' | 'RETIRE' | 'DESIGNATE';
