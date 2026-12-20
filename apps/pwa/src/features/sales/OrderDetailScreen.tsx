@@ -11,15 +11,17 @@
 import { useState } from 'react';
 import { Link, useParams } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
-import { BackLink, Badge } from '../../components/ui/index.js';
+import { AnchorButton, BackLink, Badge, LinkButton } from '../../components/ui/index.js';
 import { PieceAction } from '../pieces/PieceAction.js';
 import { demandeCommandeClient } from '../pieces/adaptateurs-ventes.js';
 import { holdsAnyRole, ROLE_SETS, ROUTES } from '../../app/screens.js';
+import { useOnline } from '../../platform/useOnline.js';
 import { useAuth } from '../auth/AuthContext.js';
 import { formatBusinessDay } from '../home/format-home.js';
 import { useRememberedNavigation } from '../navigation/navigation-store.js';
 import { CommandResult } from './CommandResult.js';
 import { formatMoney, formatQuantity } from './format.js';
+import { readPath, useOnlineRead } from './online-read.js';
 import {
   hasPendingStock,
   hasSomethingToDeliver,
@@ -27,9 +29,26 @@ import {
   orderStatusTone,
   type OrderView,
 } from './open-orders.js';
-import { rootCustomerId, useSalesReferences, type SalesReferences } from './references.js';
+import { useSalesReferences, type SalesReferences } from './references.js';
+import { buyerTelHref, resolveSaleBuyer, type RemoteBuyerContact } from './sale-customer.js';
 import { MAX_COMMENT_LENGTH } from './sale-form.js';
 import { submitCommand } from './submit.js';
+
+interface RemoteOrderResponse {
+  readonly order: {
+    readonly customer?: {
+      readonly id: string;
+      readonly displayName: string;
+      readonly contactName: string | null;
+      readonly phonePrimary: string | null;
+      readonly addressText: string | null;
+    } | null;
+    readonly customerName?: string | null;
+    readonly customerPhone?: string | null;
+    readonly customerContactName?: string | null;
+    readonly customerAddress?: string | null;
+  };
+}
 
 type Treatment = 'REFUND' | 'CUSTOMER_CREDIT';
 
@@ -174,12 +193,33 @@ export function OrderDetailScreen() {
   const { orderId } = useParams();
   const { state } = useAuth();
   const userId = state.status === 'unlocked' ? state.userId : undefined;
+  const online = useOnline();
   const navigation = useRememberedNavigation(userId);
   const refs = useSalesReferences();
   const [retiring, setRetiring] = useState(false);
   const [resultId, setResultId] = useState<string>();
   const [busy, setBusy] = useState(false);
   const [saveError, setSaveError] = useState(false);
+
+  const order =
+    refs && orderId ? openOrders(refs).find((candidate) => candidate.id === orderId) : undefined;
+  const localBuyer = refs && order ? resolveSaleBuyer(order.customerId, order, refs) : undefined;
+  const remoteOrderKey =
+    refs &&
+    userId &&
+    order &&
+    !localBuyer?.onDevice &&
+    !localBuyer?.displayName &&
+    !localBuyer?.phonePrimary &&
+    order.commandId === null
+      ? `/api/v1/orders/${encodeURIComponent(order.id)}`
+      : null;
+  const remoteOrderRead = useOnlineRead(
+    remoteOrderKey,
+    (key) => readPath<RemoteOrderResponse>(key),
+    online,
+    '',
+  );
 
   if (!refs || !userId) {
     return (
@@ -189,7 +229,6 @@ export function OrderDetailScreen() {
     );
   }
 
-  const order = openOrders(refs).find((candidate) => candidate.id === orderId);
   const back = <BackLink to={ROUTES.orders}>{t('orders.detail.back')}</BackLink>;
   if (!order) {
     // Livrée ou close par l'opération que l'on vient d'enregistrer : le jeu ne la sert plus, mais le
@@ -207,8 +246,32 @@ export function OrderDetailScreen() {
   }
 
   const roles = navigation?.roles ?? [];
-  const customerId = rootCustomerId(refs.customerAlias, order.customerId);
-  const customer = refs.customers.find((candidate) => candidate.id === customerId);
+  const remoteOrd = remoteOrderRead.data?.order;
+  const remoteBuyer: RemoteBuyerContact | null = remoteOrd?.customer
+    ? {
+        id: remoteOrd.customer.id,
+        displayName: remoteOrd.customer.displayName,
+        contactName: remoteOrd.customer.contactName,
+        phonePrimary: remoteOrd.customer.phonePrimary,
+        addressText: remoteOrd.customer.addressText,
+      }
+    : remoteOrd
+      ? {
+          displayName: remoteOrd.customerName ?? null,
+          contactName: remoteOrd.customerContactName ?? null,
+          phonePrimary: remoteOrd.customerPhone ?? null,
+          addressText: remoteOrd.customerAddress ?? null,
+        }
+      : null;
+  const buyer = resolveSaleBuyer(order.customerId, order, refs, remoteBuyer);
+  const orderForPiece: OrderView = {
+    ...order,
+    customerName: buyer.displayName ?? order.customerName,
+    customerContactName: buyer.contactName ?? order.customerContactName,
+    customerPhone: buyer.phonePrimary ?? order.customerPhone,
+    customerAddress: buyer.addressText ?? order.customerAddress,
+  };
+  const showBuyerContact = Boolean(buyer.contactName && buyer.contactName !== buyer.displayName);
   const location = refs.locations.find((candidate) => candidate.id === order.fulfilmentLocationId);
   const doc = order.docNumber ?? t('sales.pending_number');
   const confirmed = order.status === 'CONFIRMED' || order.status === 'PARTIALLY_FULFILLED';
@@ -256,9 +319,23 @@ export function OrderDetailScreen() {
         <Badge tone={orderStatusTone(order.status)}>{t(`orders.status.${order.status}`)}</Badge>
       </header>
       <p className="receipt-meta">
-        {customer?.display_name ?? ''}
+        {buyer.displayName ?? ''}
         {location ? ` · ${t('orders.detail.prepared_at', { location: location.name })}` : ''}
       </p>
+      {buyer.phonePrimary || showBuyerContact ? (
+        <p className="receipt-meta receipt-buyer">
+          {buyer.phonePrimary ? (
+            <>
+              <span>{t('sales.detail.buyer_phone')}</span>{' '}
+              <a className="receipt-phone" href={buyerTelHref(buyer.phonePrimary)}>
+                {buyer.phonePrimary}
+              </a>
+            </>
+          ) : null}
+          {buyer.phonePrimary && showBuyerContact ? ' · ' : ''}
+          {showBuyerContact ? t('sales.detail.buyer_contact', { name: buyer.contactName }) : null}
+        </p>
+      ) : null}
       {order.requestedDeliveryDate ? (
         <p className="receipt-meta">
           {t('orders.list.delivery_on', { date: formatBusinessDay(order.requestedDeliveryDate) })}
@@ -342,6 +419,16 @@ export function OrderDetailScreen() {
         />
       ) : (
         <div className="result-actions order-actions">
+          {buyer.phonePrimary ? (
+            <AnchorButton href={buyerTelHref(buyer.phonePrimary)} variant="tonal" icon="phone">
+              {t('sales.detail.call_buyer')}
+            </AnchorButton>
+          ) : null}
+          {buyer.id && holdsAnyRole(roles, ROLE_SETS.customerRead) && (buyer.onDevice || online) ? (
+            <LinkButton to={ROUTES.customer(buyer.id)} variant="outline" icon="user">
+              {t('sales.detail.customer_sheet')}
+            </LinkButton>
+          ) : null}
           {canDeliver ? (
             <Link to={ROUTES.deliver(order.id)} className="action action-primary action-compact">
               <span className="action-label">{t('orders.detail.deliver')}</span>
@@ -370,7 +457,10 @@ export function OrderDetailScreen() {
         </div>
       )}
       {/* Bon de commande client (lot PP) : consultation et impression dans la mise en page du carnet. */}
-      <PieceAction cle={`CC:${order.id}`} demande={() => demandeCommandeClient(order, refs)} />
+      <PieceAction
+        cle={`CC:${order.id}`}
+        demande={() => demandeCommandeClient(orderForPiece, refs)}
+      />
     </section>
   );
 }

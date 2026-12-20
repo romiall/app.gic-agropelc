@@ -385,6 +385,27 @@ a.doc-row:hover {
   font-size: var(--text-sm);
 }
 
+.receipt-buyer {
+  color: var(--ink-2);
+}
+
+.receipt-phone {
+  color: var(--brand);
+  font-weight: 700;
+  text-decoration: none;
+  font-variant-numeric: tabular-nums;
+}
+
+.receipt-phone:hover {
+  text-decoration: underline;
+}
+
+.doc-phone {
+  color: var(--brand);
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+}
+
 .receipt-lines {
   margin: var(--space-3) 0;
   padding: 0;

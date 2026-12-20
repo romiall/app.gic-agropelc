@@ -288,7 +288,7 @@ export function demandeJournalEncaissements(input: {
       return {
         date: datePiece(p.occurred_at)?.slice(0, 5) ?? null,
         piece: p.doc_number,
-        objet: c?.display_name ?? null,
+        objet: c?.display_name ?? p.customer_display_name ?? null,
         reference: p.external_reference ?? null,
         parMode,
       };

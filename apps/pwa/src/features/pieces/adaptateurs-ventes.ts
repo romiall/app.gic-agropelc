@@ -192,8 +192,8 @@ export function demandeBonDeVente(sale: SaleView, refs: Refs): DemandePiece {
     code: 'BV',
     donnees: {
       numero: numeroImprime(sale.docNumber, projection?.local_ref),
-      client: c?.display_name ?? null,
-      telephone: c?.phone_primary ?? null,
+      client: c?.display_name ?? sale.customerName ?? null,
+      telephone: c?.phone_primary ?? sale.customerPhone ?? null,
       anonyme: !sale.customerId,
       pointDeVente: lieu(refs, sale.fromLocationId, sale.siteId),
       dateHeure: dateHeurePiece(sale.occurredAt),
@@ -243,10 +243,10 @@ export function demandeFacture(
         dateEmission: datePiece(sale.occurredAt),
         echeance,
         venteOuCommande: sale.docNumber,
-        client: c?.display_name ?? null,
+        client: c?.display_name ?? sale.customerName ?? null,
         niuClient: null,
-        adresse: c?.address_text ?? null,
-        telephone: c?.phone_primary ?? null,
+        adresse: c?.address_text ?? sale.customerAddress ?? null,
+        telephone: c?.phone_primary ?? sale.customerPhone ?? null,
         // Pas de colonne « remise » sur la facture : quantité × prix = montant net quand c'est possible
         // (prix net par unité entier), sinon la remise est écrite dans la désignation. Au poids, la
         // facture compte en kg (le nombre de pièces est rappelé dans la désignation).
@@ -314,8 +314,8 @@ export function demandeRecu(
     code: 'RE',
     donnees: {
       numero: numeroImprime(paiement.doc_number),
-      recuDe: c?.display_name ?? null,
-      telephone: c?.phone_primary ?? null,
+      recuDe: c?.display_name ?? paiement.customer_display_name ?? null,
+      telephone: c?.phone_primary ?? paiement.customer_phone_primary ?? null,
       site: refs.sites.get(paiement.site_id)?.name ?? null,
       dateHeure: dateHeurePiece(paiement.occurred_at),
       montant: paiement.amount_xaf,
@@ -374,9 +374,9 @@ export function demandeCommandeClient(
     code: 'CC',
     donnees: {
       numero: numeroImprime(order.docNumber, projection?.local_ref),
-      client: c?.display_name ?? null,
-      telephone: c?.phone_primary ?? null,
-      adresse: order.deliveryAddress ?? c?.address_text ?? null,
+      client: c?.display_name ?? order.customerName ?? null,
+      telephone: c?.phone_primary ?? order.customerPhone ?? null,
+      adresse: order.deliveryAddress ?? c?.address_text ?? order.customerAddress ?? null,
       livraisonSouhaitee: jourPiece(order.requestedDeliveryDate),
       zone,
       dateHeure: dateHeurePiece(order.occurredAt),
@@ -452,9 +452,9 @@ export function demandeBonLivraison(
     code: 'BL',
     donnees: {
       numero: numeroImprime(livraison.numero),
-      client: c?.display_name ?? null,
-      telephone: c?.phone_primary ?? null,
-      adresse: order.deliveryAddress ?? c?.address_text ?? null,
+      client: c?.display_name ?? order.customerName ?? null,
+      telephone: c?.phone_primary ?? order.customerPhone ?? null,
+      adresse: order.deliveryAddress ?? c?.address_text ?? order.customerAddress ?? null,
       commande: order.docNumber,
       livreLe: dateHeurePiece(livraison.occurredAt),
       livrePar: nomUtilisateur(refs, livraison.auteurId),

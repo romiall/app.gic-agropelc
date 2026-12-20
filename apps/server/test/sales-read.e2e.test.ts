@@ -460,7 +460,9 @@ describe('Lectures HTTP des ventes et de la trésorerie (P4-10)', () => {
       totalXaf: 2 * PRICE,
       balanceDueXaf: 2 * PRICE,
       commercialUserId: comB.userId,
+      customerName: 'Hôtel de la gare',
     });
+    expect(typeof all.json().sales[0].customerPhone).toBe('string');
 
     expect((await get(rpr, '/api/v1/sales')).statusCode).toBe(403);
     expect((await get(fin, `/api/v1/sales?from=${DAY}&to=2026-10-01`)).statusCode).toBe(400);
@@ -491,6 +493,13 @@ describe('Lectures HTTP des ventes et de la trésorerie (P4-10)', () => {
       amountPaidXaf: 1000,
       balanceDueXaf: 2000,
       paymentStatus: 'PARTIALLY_PAID',
+      customerName: 'Restaurant du port',
+    });
+    expect(typeof sale.customerPhone).toBe('string');
+    expect(sale.customer).toMatchObject({
+      id: custA,
+      displayName: 'Restaurant du port',
+      phonePrimary: sale.customerPhone,
     });
     expect(sale.lines).toHaveLength(1);
     expect(sale.lines[0]).toMatchObject({

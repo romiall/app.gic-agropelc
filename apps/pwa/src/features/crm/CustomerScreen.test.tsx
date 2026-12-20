@@ -3,6 +3,7 @@ import { cleanup, render, screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { MemoryRouter, Route, Routes } from 'react-router-dom';
 import { getDb, type OutboxCommand } from '../../storage/db.js';
+import * as apiClient from '../../sync/api-client.js';
 import { IDS, seedSalesFixtures } from '../sales/fixtures.js';
 import { NewSaleScreen } from '../sales/NewSaleScreen.js';
 import { CustomerScreen } from './CustomerScreen.js';
@@ -652,5 +653,80 @@ describe('Portefeuille et fiche compte (ECR-CRM-01, ECR-CRM-03)', () => {
       'href',
       '/clients',
     );
+  });
+
+  it('profil Finance / siège sans portefeuille local : ouvre la fiche client en ligne avec téléphone et ventes', async () => {
+    const REMOTE_ID = '01900000-0000-7000-8000-0000000000ef';
+    await getDb().navigation.put({
+      user_id: IDS.user,
+      roles: ['FINANCE'],
+      sections: [],
+      saved_at: '2026-10-10T08:00:00.000Z',
+    });
+    vi.spyOn(apiClient, 'authorizedRequest').mockImplementation((async (_db, path) => {
+      if (path === `/api/v1/customers/${REMOTE_ID}`) {
+        return {
+          ok: true,
+          data: {
+            customer: {
+              id: REMOTE_ID,
+              stage: 'CUSTOMER',
+              displayName: 'Supermarché Bonamoussadi',
+              contactName: 'Mme Honorine',
+              categoryId: null,
+              phonePrimary: '+237 699 88 77 66',
+              addressText: 'Bonamoussadi, Douala',
+              zoneId: IDS.zone,
+              ownerUserId: null,
+              homeSiteId: null,
+              mergedIntoId: null,
+              creditAllowed: true,
+              creditLimitXaf: 500000,
+              paymentTermsDays: 30,
+              version: 2,
+            },
+            recent_visits: [],
+            recent_interactions: [],
+            sales: {
+              outstandingXaf: 45000,
+              recent_orders: [],
+              recent_sales: [
+                {
+                  id: '01900000-0000-7000-8000-0000000000a9',
+                  docNumber: 'VTE-2026-000201',
+                  status: 'CONFIRMED',
+                  paymentStatus: 'PARTIALLY_PAID',
+                  netTotalXaf: 90000,
+                  balanceDueXaf: 45000,
+                  occurredAt: '2026-10-09T11:00:00.000Z',
+                },
+              ],
+            },
+          },
+        };
+      }
+      return { ok: false, reason: 'HTTP_ERROR', status: 404, body: undefined };
+    }) as typeof apiClient.authorizedRequest);
+
+    renderAt(`/clients/${REMOTE_ID}`);
+    expect(
+      await screen.findByRole('heading', { name: 'Supermarché Bonamoussadi' }),
+    ).toBeInTheDocument();
+    expect(screen.getByRole('link', { name: '+237 699 88 77 66' })).toHaveAttribute(
+      'href',
+      'tel:+237699887766',
+    );
+    expect(screen.getByRole('link', { name: 'Appeler' })).toHaveAttribute(
+      'href',
+      'tel:+237699887766',
+    );
+    expect(screen.getByRole('link', { name: 'Ventes récentes' })).toHaveAttribute(
+      'href',
+      '/ventes',
+    );
+    expect(screen.getByText('Mme Honorine')).toBeInTheDocument();
+    expect(screen.getByText('VTE-2026-000201')).toBeInTheDocument();
+    // Lecture seule pour Finance (sans droit de modification du profil commercial).
+    expect(screen.queryByRole('button', { name: 'Modifier le profil' })).not.toBeInTheDocument();
   });
 });

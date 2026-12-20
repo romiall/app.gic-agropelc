@@ -48,6 +48,10 @@ export interface OrderView {
   readonly docNumber: string | null;
   readonly status: OrderViewStatus;
   readonly customerId: string;
+  readonly customerName: string | null;
+  readonly customerContactName: string | null;
+  readonly customerPhone: string | null;
+  readonly customerAddress: string | null;
   readonly fulfilmentLocationId: string;
   readonly siteId: string | null;
   readonly requestedDeliveryDate: string | null;
@@ -129,6 +133,10 @@ function fromProjection(
     docNumber: order.doc_number,
     status: order.status,
     customerId: order.customer_id,
+    customerName: order.customer_display_name ?? null,
+    customerContactName: order.customer_contact_name ?? null,
+    customerPhone: order.customer_phone_primary ?? null,
+    customerAddress: order.customer_address_text ?? null,
     fulfilmentLocationId: order.fulfilment_location_id,
     siteId: order.site_id,
     requestedDeliveryDate: order.requested_delivery_date,
@@ -220,6 +228,10 @@ function fromCommand(
     docNumber: command.server_refs?.docNumber ?? null,
     status,
     customerId: payload.customerId,
+    customerName: null,
+    customerContactName: null,
+    customerPhone: null,
+    customerAddress: null,
     fulfilmentLocationId: payload.fulfilmentLocationId,
     siteId:
       refs.locations.find((location) => location.id === payload.fulfilmentLocationId)?.site_id ??
@@ -256,7 +268,7 @@ export function openOrders(
 }
 
 /** Teinte du badge de statut d'une commande. */
-export function orderStatusTone(status: OrderViewStatus): 'ok' | 'warn' | 'info' {
+export function orderStatusTone(status: string): 'ok' | 'warn' | 'info' | 'muted' {
   switch (status) {
     case 'CONFIRMED':
     case 'PARTIALLY_FULFILLED':
@@ -264,6 +276,10 @@ export function orderStatusTone(status: OrderViewStatus): 'ok' | 'warn' | 'info'
     case 'PENDING':
     case 'DRAFT':
       return 'info';
+    case 'FULFILLED':
+    case 'CLOSED':
+    case 'CANCELLED':
+      return 'muted';
     default:
       return 'warn';
   }

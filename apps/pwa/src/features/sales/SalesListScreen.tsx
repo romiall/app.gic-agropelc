@@ -15,12 +15,24 @@ import {
 } from '../pieces/adaptateurs-finance.js';
 import { businessDayOf } from '@gic/domain';
 import { clock } from '../../platform/composition.js';
-import { ROUTES } from '../../app/screens.js';
+import { useOnline } from '../../platform/useOnline.js';
+import { holdsAnyRole, ROLE_SETS, ROUTES } from '../../app/screens.js';
+import { useAuth } from '../auth/AuthContext.js';
 import { checkinEnabled, presentedFlags } from '../fieldwork/checkin-setting.js';
+import {
+  canonicalCustomer,
+  CUSTOMER_NAME_MAX_PAGES,
+  CUSTOMER_NAME_PATHS,
+  customerDirectory,
+  type RemoteCustomerName,
+} from '../finance/receivables.js';
 import { formatMoment } from '../home/format-home.js';
+import { useRememberedNavigation } from '../navigation/navigation-store.js';
 import { formatMoney } from './format.js';
+import { readPages, useOnlineRead } from './online-read.js';
 import { recentSales, saleListBadge, type SaleView } from './recent-sales.js';
-import { rootCustomerId, useSalesReferences } from './references.js';
+import { useSalesReferences } from './references.js';
+import { resolveSaleBuyer } from './sale-customer.js';
 
 /**
  * Vente du jour, non annulée, signalée par le serveur (définition du signal `SALES_FLAGGED`). Pointage désactivé
@@ -36,9 +48,29 @@ function flaggedToday(sale: SaleView, today: string, checkinOn: boolean): boolea
 
 export function SalesListScreen() {
   const { t } = useTranslation();
+  const { state } = useAuth();
+  const userId = state.status === 'unlocked' ? state.userId : undefined;
+  const navigation = useRememberedNavigation(userId);
+  const online = useOnline();
   const refs = useSalesReferences();
   const [searchParams] = useSearchParams();
   const [flaggedOnly, setFlaggedOnly] = useState(searchParams.get('anomalies') === '1');
+
+  const all = refs ? recentSales(refs) : [];
+  // Clients non connus de l'appareil ni portés par la projection (ex. ventes déjà en cache pour Finance/Direction).
+  const needsRemoteCustomers =
+    refs !== undefined &&
+    all.some((sale) => {
+      if (sale.customerId === null) return false;
+      const buyer = resolveSaleBuyer(sale.customerId, sale, refs);
+      return !buyer.onDevice && !buyer.displayName && !buyer.phonePrimary;
+    });
+  const remoteCustomers = useOnlineRead(
+    needsRemoteCustomers ? 'sales-list-customers' : null,
+    () => readPages<RemoteCustomerName>(CUSTOMER_NAME_PATHS, 'customers', CUSTOMER_NAME_MAX_PAGES),
+    online,
+    '',
+  );
 
   if (!refs) {
     return (
@@ -51,8 +83,12 @@ export function SalesListScreen() {
 
   const today = businessDayOf(clock.now());
   const checkinOn = checkinEnabled(refs.settings, clock.now());
-  const customers = new Map(refs.customers.map((customer) => [customer.id, customer]));
-  const all = recentSales(refs);
+  const roles = navigation?.roles ?? [];
+  const directory = customerDirectory(
+    refs.customers,
+    refs.customerAlias,
+    remoteCustomers.data?.items ?? [],
+  );
   const sales = flaggedOnly ? all.filter((sale) => flaggedToday(sale, today, checkinOn)) : all;
   const flagLabels = (flags: readonly string[]) =>
     presentedFlags(flags, checkinOn)
@@ -64,7 +100,11 @@ export function SalesListScreen() {
       <PageHeader
         title={t('nav.screens.sales')}
         subtitle={flaggedOnly ? undefined : t('sales.list.window_hint')}
-        actions={<LinkButton to={ROUTES.newSale}>{t('nav.screens.new_sale')}</LinkButton>}
+        actions={
+          holdsAnyRole(roles, ROLE_SETS.saleRecord) ? (
+            <LinkButton to={ROUTES.newSale}>{t('nav.screens.new_sale')}</LinkButton>
+          ) : undefined
+        }
       />
       {flaggedOnly ? (
         <p className="home-banner" role="status">
@@ -82,10 +122,20 @@ export function SalesListScreen() {
       ) : (
         <ul className="doc-list">
           {sales.map((sale) => {
-            const customerName = sale.customerId
-              ? (customers.get(rootCustomerId(refs.customerAlias, sale.customerId))?.display_name ??
-                t('sales.list.unknown_customer'))
-              : t('sales.list.anonymous');
+            const remoteCard =
+              sale.customerId !== null
+                ? directory.cards.get(canonicalCustomer(sale.customerId, directory.alias))
+                : undefined;
+            const buyer = resolveSaleBuyer(
+              sale.customerId,
+              sale,
+              refs,
+              remoteCard ? { displayName: remoteCard.name, phonePrimary: remoteCard.phone } : null,
+            );
+            const customerName =
+              sale.customerId !== null
+                ? (buyer.displayName ?? t('sales.list.unknown_customer'))
+                : t('sales.list.anonymous');
             const doc = sale.docNumber ?? t('sales.pending_number');
             const badge = saleListBadge(sale);
             return (
@@ -97,6 +147,9 @@ export function SalesListScreen() {
                 >
                   <span className="doc-main">
                     <strong>{customerName}</strong>
+                    {buyer.phonePrimary ? (
+                      <small className="doc-phone">{buyer.phonePrimary}</small>
+                    ) : null}
                     <small>
                       {formatMoment(sale.occurredAt, today)} · {doc}
                     </small>

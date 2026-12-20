@@ -531,6 +531,7 @@ function GroupCard({
     <DataRow aria-label={name}>
       <DataCell primary>
         <strong>{name}</strong>
+        {byCustomer && phone ? <small className="fin-group-meta doc-phone">{phone}</small> : null}
         <small className="fin-group-meta">
           {t('receivables.group_sales', {
             count: group.lines.length,

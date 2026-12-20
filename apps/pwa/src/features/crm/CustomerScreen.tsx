@@ -26,6 +26,7 @@ import {
 } from '../../components/ui/index.js';
 import { holdsAnyRole, ROLE_SETS, ROUTES } from '../../app/screens.js';
 import { clock } from '../../platform/composition.js';
+import { useOnline } from '../../platform/useOnline.js';
 import { useAuth } from '../auth/AuthContext.js';
 import { formatBusinessDay, formatMoment } from '../home/format-home.js';
 import { useRememberedNavigation } from '../navigation/navigation-store.js';
@@ -33,21 +34,184 @@ import { demandeVisite } from '../pieces/adaptateurs-terrain.js';
 import { PieceAction } from '../pieces/PieceAction.js';
 import { localOutstanding } from '../sales/credit.js';
 import { formatMoney } from '../sales/format.js';
+import { readPath, useOnlineRead } from '../sales/online-read.js';
 import { openOrders, orderStatusTone } from '../sales/open-orders.js';
-import { recentSales, saleListBadge } from '../sales/recent-sales.js';
+import { recentSales, saleListBadge, type SaleView } from '../sales/recent-sales.js';
 import { useSalesReferences } from '../sales/references.js';
+import type { CustomerData, InteractionData, VisitData } from '../sales/types.js';
 import { CommercialProfile } from './CommercialProfile.js';
-import { activityOf } from './portfolio.js';
+import { activityOf, type ActivityItem } from './portfolio.js';
 import { stageTone } from './stage.js';
 import './crm.css';
+
+/** Réponse de `GET /api/v1/customers/{id}` pour les rôles qui n'ont pas le jeu `customers` (Finance, Supervision, Direction). */
+interface RemoteCustomerDetailResponse {
+  readonly customer: {
+    readonly id: string;
+    readonly stage: string;
+    readonly displayName: string;
+    readonly contactName: string | null;
+    readonly categoryId: string | null;
+    readonly phonePrimary: string | null;
+    readonly addressText: string | null;
+    readonly zoneId: string;
+    readonly ownerUserId: string | null;
+    readonly homeSiteId: string | null;
+    readonly mergedIntoId: string | null;
+    readonly creditAllowed: boolean;
+    readonly creditLimitXaf: number | null;
+    readonly paymentTermsDays: number | null;
+    readonly interestProductId?: string | null;
+    readonly potentialQtyPerDay?: number | null;
+    readonly potentialUnitCode?: string | null;
+    readonly usualPaymentMethodCode?: string | null;
+    readonly creditRequested?: boolean;
+    readonly acquiredByUserId?: string | null;
+    readonly acquiredAt?: string | null;
+    readonly version: number;
+  };
+  readonly recent_visits?: readonly {
+    readonly id: string;
+    readonly customerId: string;
+    readonly userId: string;
+    readonly outcomeReasonCodeId: string | null;
+    readonly notes: string | null;
+    readonly nextActionAt: string | null;
+    readonly nextActionNote: string | null;
+    readonly flags: readonly string[];
+    readonly status: string;
+    readonly occurredAt: string;
+  }[];
+  readonly recent_interactions?: readonly {
+    readonly id: string;
+    readonly customerId: string;
+    readonly userId: string;
+    readonly channel: InteractionData['channel'];
+    readonly direction: InteractionData['direction'];
+    readonly summary: string | null;
+    readonly nextActionAt: string | null;
+    readonly nextActionNote: string | null;
+    readonly status: string;
+    readonly occurredAt: string;
+  }[];
+  readonly sales?: {
+    readonly outstandingXaf: number | null;
+    readonly recent_orders:
+      | readonly {
+          readonly id: string;
+          readonly docNumber: string;
+          readonly status: string;
+          readonly totalEstimatedXaf: number;
+          readonly occurredAt: string;
+        }[]
+      | null;
+    readonly recent_sales:
+      | readonly {
+          readonly id: string;
+          readonly docNumber: string;
+          readonly status: SaleView['status'];
+          readonly paymentStatus: SaleView['paymentStatus'];
+          readonly netTotalXaf: number;
+          readonly balanceDueXaf: number;
+          readonly occurredAt: string;
+        }[]
+      | null;
+  } | null;
+}
+
+function toCustomerData(detail: RemoteCustomerDetailResponse): CustomerData {
+  const c = detail.customer;
+  return {
+    id: c.id,
+    stage: c.stage,
+    display_name: c.displayName,
+    contact_name: c.contactName,
+    category_id: c.categoryId,
+    phone_primary: c.phonePrimary,
+    address_text: c.addressText,
+    zone_id: c.zoneId,
+    owner_user_id: c.ownerUserId,
+    home_site_id: c.homeSiteId,
+    merged_into_id: c.mergedIntoId,
+    credit_allowed: c.creditAllowed,
+    credit_limit_xaf: c.creditLimitXaf,
+    payment_terms_days: c.paymentTermsDays,
+    outstanding_xaf: detail.sales?.outstandingXaf ?? 0,
+    ...(c.interestProductId !== undefined ? { interest_product_id: c.interestProductId } : {}),
+    ...(c.potentialQtyPerDay !== undefined ? { potential_qty_per_day: c.potentialQtyPerDay } : {}),
+    ...(c.potentialUnitCode !== undefined ? { potential_unit_code: c.potentialUnitCode } : {}),
+    ...(c.usualPaymentMethodCode !== undefined
+      ? { usual_payment_method_code: c.usualPaymentMethodCode }
+      : {}),
+    ...(c.creditRequested !== undefined ? { credit_requested: c.creditRequested } : {}),
+    ...(c.acquiredByUserId !== undefined ? { acquired_by_user_id: c.acquiredByUserId } : {}),
+    ...(c.acquiredAt !== undefined ? { acquired_at: c.acquiredAt } : {}),
+    version: c.version,
+  };
+}
+
+function remoteActivityOf(detail: RemoteCustomerDetailResponse): ActivityItem[] {
+  const visits: ActivityItem[] = (detail.recent_visits ?? [])
+    .filter((item) => item.status !== 'CANCELLED')
+    .map((item) => {
+      const visit: VisitData = {
+        id: item.id,
+        customer_id: item.customerId,
+        user_id: item.userId,
+        outcome_reason_code_id: item.outcomeReasonCodeId,
+        notes: item.notes,
+        next_action_at: item.nextActionAt,
+        next_action_note: item.nextActionNote,
+        flags: item.flags,
+        status: item.status,
+        occurred_at: item.occurredAt,
+      };
+      return { kind: 'VISIT', at: visit.occurred_at, visit };
+    });
+  const interactions: ActivityItem[] = (detail.recent_interactions ?? [])
+    .filter((item) => item.status !== 'CANCELLED')
+    .map((item) => {
+      const interaction: InteractionData = {
+        id: item.id,
+        customer_id: item.customerId,
+        user_id: item.userId,
+        channel: item.channel,
+        direction: item.direction,
+        summary: item.summary,
+        next_action_at: item.nextActionAt,
+        next_action_note: item.nextActionNote,
+        status: item.status,
+        occurred_at: item.occurredAt,
+      };
+      return { kind: 'INTERACTION', at: interaction.occurred_at, interaction };
+    });
+  return [...visits, ...interactions].sort((a, b) => b.at.localeCompare(a.at));
+}
 
 export function CustomerScreen() {
   const { t } = useTranslation();
   const { customerId } = useParams();
   const { state } = useAuth();
   const userId = state.status === 'unlocked' ? state.userId : undefined;
+  const online = useOnline();
   const navigation = useRememberedNavigation(userId);
   const refs = useSalesReferences();
+
+  const localCustomer =
+    refs && customerId
+      ? refs.customers.find((candidate) => candidate.id === customerId)
+      : undefined;
+  // Compte absent de l'appareil (Finance, Supervision, Direction — S-12) : lu en ligne à la demande.
+  const remoteKey =
+    refs && customerId && !localCustomer
+      ? `/api/v1/customers/${encodeURIComponent(customerId)}`
+      : null;
+  const remoteRead = useOnlineRead(
+    remoteKey,
+    (key) => readPath<RemoteCustomerDetailResponse>(key),
+    online,
+    '',
+  );
 
   if (!refs) {
     return (
@@ -57,30 +221,62 @@ export function CustomerScreen() {
     );
   }
 
-  const customer = refs.customers.find((candidate) => candidate.id === customerId);
+  const roles = navigation ? navigation.roles : [];
+  const hasPortfolio = holdsAnyRole(roles, ROLE_SETS.portfolio);
+  const backTo = hasPortfolio ? ROUTES.portfolio : ROUTES.sales;
+  const backLabel = hasPortfolio ? t('customer.back') : t('customer.back_sales');
+
+  const remoteDetail = remoteRead.data;
+  const customer = localCustomer ?? (remoteDetail ? toCustomerData(remoteDetail) : undefined);
   if (!customer) {
+    if (remoteKey !== null && online && !remoteRead.failed) {
+      return (
+        <section className="sale crm-screen" aria-busy="true">
+          <BackLink to={backTo}>{backLabel}</BackLink>
+          <SkeletonRows rows={4} />
+        </section>
+      );
+    }
     return (
       <section className="sale crm-screen">
-        <BackLink to={ROUTES.portfolio}>{t('customer.back')}</BackLink>
+        <BackLink to={backTo}>{backLabel}</BackLink>
         <Banner tone="bad">{t('customer.not_found')}</Banner>
       </section>
     );
   }
 
-  const roles = navigation ? navigation.roles : [];
   const today = businessDayOf(clock.now());
-  const outstanding = localOutstanding(
-    customer,
-    refs.outbox,
-    refs.customersPulledAt,
-    refs.customerAlias,
-  );
+  const outstanding = localCustomer
+    ? localOutstanding(customer, refs.outbox, refs.customersPulledAt, refs.customerAlias)
+    : customer.outstanding_xaf;
   // Comptes absorbés compris (BR-CRM-007).
   const owns = (id: string | null) =>
     id !== null && (refs.customerAlias.get(id) ?? id) === customer.id;
-  const sales = recentSales(refs).filter((sale) => owns(sale.customerId));
-  const orders = openOrders(refs).filter((order) => owns(order.customerId));
-  const activity = activityOf(refs, customer.id);
+  const sales = localCustomer
+    ? recentSales(refs).filter((sale) => owns(sale.customerId))
+    : (remoteDetail?.sales?.recent_sales ?? []).map((sale) => ({
+        id: sale.id,
+        docNumber: sale.docNumber,
+        status: sale.status,
+        paymentStatus: sale.paymentStatus,
+        occurredAt: sale.occurredAt,
+        netTotalXaf: sale.netTotalXaf,
+        balanceDueXaf: sale.balanceDueXaf,
+      }));
+  const orders = localCustomer
+    ? openOrders(refs).filter((order) => owns(order.customerId))
+    : (remoteDetail?.sales?.recent_orders ?? []).map((order) => ({
+        id: order.id,
+        docNumber: order.docNumber,
+        status: order.status,
+        occurredAt: order.occurredAt,
+        totalEstimatedXaf: order.totalEstimatedXaf,
+      }));
+  const activity = localCustomer
+    ? activityOf(refs, customer.id)
+    : remoteDetail
+      ? remoteActivityOf(remoteDetail)
+      : [];
   const reasons = new Map(refs.reasonCodes.map((reason) => [reason.id, reason.label]));
   const zone = refs.zones.get(customer.zone_id);
   const creditText = customer.credit_allowed
@@ -100,8 +296,8 @@ export function CustomerScreen() {
     <section className="sale crm-screen">
       <PageHeader
         title={customer.display_name}
-        backTo={ROUTES.portfolio}
-        backLabel={t('customer.back')}
+        backTo={backTo}
+        backLabel={backLabel}
         subtitle={
           <Badge tone={stageTone(customer.stage)}>
             {t(`portfolio.stage.${customer.stage}`, { defaultValue: customer.stage })}
@@ -195,7 +391,7 @@ export function CustomerScreen() {
             customer={customer}
             refs={refs}
             userId={userId}
-            canEdit={holdsAnyRole(roles, ROLE_SETS.customerUpdate)}
+            canEdit={Boolean(localCustomer) && holdsAnyRole(roles, ROLE_SETS.customerUpdate)}
           />
         </div>
 

@@ -395,6 +395,12 @@ export const fr = {
       receipt_title: 'Reçu',
       date: 'Le {{date}} à {{time}}',
       seller_you: 'Vendeur : vous',
+      seller_name: 'Vendeur : {{name}}',
+      commercial_name: 'Commercial : {{name}}',
+      buyer_phone: 'Tél. acheteur :',
+      buyer_contact: 'Contact : {{name}}',
+      call_buyer: 'Appeler l’acheteur',
+      customer_sheet: 'Fiche client',
       offline_captured: 'Saisie hors ligne',
       line: '{{quantity}} {{unit}} × {{price}}',
       discount: 'Remise : {{amount}}',
@@ -690,6 +696,7 @@ export const fr = {
   },
   customer: {
     back: 'Mon portefeuille',
+    back_sales: 'Ventes récentes',
     not_found:
       'Ce compte n’est pas sur ce téléphone (hors de votre périmètre, ou pas encore synchronisé).',
     pending: 'Compte créé sur ce téléphone, pas encore confirmé par la synchronisation.',

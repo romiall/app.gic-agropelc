@@ -269,6 +269,44 @@ export class SalesReadController {
     };
   }
 
+  /** Coordonnées canoniques de l'acheteur (compte conservé en cas de fusion, BR-CRM-007). */
+  private async canonicalCustomer(customerId: string | null) {
+    if (customerId === null) return null;
+    const seen = new Set<string>();
+    let currentId: string | null = customerId;
+    let found: Awaited<ReturnType<typeof getCustomer>>;
+    for (let hop = 0; hop < 6 && currentId !== null && !seen.has(currentId); hop += 1) {
+      seen.add(currentId);
+      const next = await getCustomer(this.db, currentId);
+      if (!next) break;
+      found = next;
+      currentId = next.mergedIntoId;
+    }
+    if (!found) return null;
+    return {
+      id: found.id,
+      displayName: found.displayName,
+      contactName: found.contactName,
+      phonePrimary: found.phonePrimary,
+      addressText: found.addressText,
+    };
+  }
+
+  private async customerContactsByIds(customerIds: readonly (string | null)[]) {
+    const map = new Map<
+      string,
+      NonNullable<Awaited<ReturnType<SalesReadController['canonicalCustomer']>>>
+    >();
+    const unique = [...new Set(customerIds.filter((id): id is string => id !== null))];
+    await Promise.all(
+      unique.map(async (id) => {
+        const contact = await this.canonicalCustomer(id);
+        if (contact) map.set(id, contact);
+      }),
+    );
+    return map;
+  }
+
   // --- Commandes -----------------------------------------------------------------------------------
 
   @Get('orders')
@@ -292,8 +330,19 @@ export class SalesReadController {
       ...(query.cursor !== undefined ? { beforeId: query.cursor } : {}),
       limit: query.limit ?? SALES_LIST_DEFAULT_LIMIT,
     });
+    const allowedOrders = await this.keepAllowed(request, now, ORDER_READ, scope.all, page.items);
+    const contacts = await this.customerContactsByIds(
+      allowedOrders.map((order) => order.customerId),
+    );
     return {
-      orders: await this.keepAllowed(request, now, ORDER_READ, scope.all, page.items),
+      orders: allowedOrders.map((order) => {
+        const contact = contacts.get(order.customerId);
+        return {
+          ...order,
+          customerName: contact?.displayName ?? null,
+          customerPhone: contact?.phonePrimary ?? null,
+        };
+      }),
       next_cursor: page.nextCursor,
     };
   }
@@ -314,7 +363,17 @@ export class SalesReadController {
       entity,
       await getOrder(this.db, id),
     );
-    return { order };
+    const customer = await this.canonicalCustomer(order.customerId);
+    return {
+      order: {
+        ...order,
+        customer,
+        customerName: customer?.displayName ?? null,
+        customerPhone: customer?.phonePrimary ?? null,
+        customerContactName: customer?.contactName ?? null,
+        customerAddress: customer?.addressText ?? null,
+      },
+    };
   }
 
   @Get('deliveries')
@@ -365,8 +424,17 @@ export class SalesReadController {
       ...(query.cursor !== undefined ? { beforeId: query.cursor } : {}),
       limit: query.limit ?? SALES_LIST_DEFAULT_LIMIT,
     });
+    const allowedSales = await this.keepAllowed(request, now, SALE_READ, scope.all, page.items);
+    const contacts = await this.customerContactsByIds(allowedSales.map((sale) => sale.customerId));
     return {
-      sales: await this.keepAllowed(request, now, SALE_READ, scope.all, page.items),
+      sales: allowedSales.map((sale) => {
+        const contact = sale.customerId ? contacts.get(sale.customerId) : undefined;
+        return {
+          ...sale,
+          customerName: contact?.displayName ?? null,
+          customerPhone: contact?.phonePrimary ?? null,
+        };
+      }),
       next_cursor: page.nextCursor,
     };
   }
@@ -387,7 +455,24 @@ export class SalesReadController {
       entity,
       await getSale(this.db, id),
     );
-    return { sale: await this.costMasked(request, now, sale) };
+    const masked = await this.costMasked(request, now, sale);
+    const customer = await this.canonicalCustomer(sale.customerId);
+    const names = await userFullNames(this.db, [
+      sale.sellerUserId,
+      ...(sale.commercialUserId ? [sale.commercialUserId] : []),
+    ]);
+    return {
+      sale: {
+        ...masked,
+        customer,
+        customerName: customer?.displayName ?? null,
+        customerPhone: customer?.phonePrimary ?? null,
+        customerContactName: customer?.contactName ?? null,
+        customerAddress: customer?.addressText ?? null,
+        sellerName: names.get(sale.sellerUserId) ?? null,
+        commercialName: sale.commercialUserId ? (names.get(sale.commercialUserId) ?? null) : null,
+      },
+    };
   }
 
   /**
@@ -410,8 +495,11 @@ export class SalesReadController {
       entity,
       await getSale(this.db, id),
     );
-    const customer = sale.customerId ? await getCustomer(this.db, sale.customerId) : undefined;
-    const names = await userFullNames(this.db, [sale.sellerUserId]);
+    const customer = await this.canonicalCustomer(sale.customerId);
+    const names = await userFullNames(this.db, [
+      sale.sellerUserId,
+      ...(sale.commercialUserId ? [sale.commercialUserId] : []),
+    ]);
     return {
       receipt: {
         docNumber: sale.docNumber,
@@ -419,9 +507,18 @@ export class SalesReadController {
         businessDay: businessDayOf(new Date(sale.occurredAt)),
         status: sale.status,
         customer: customer
-          ? { id: customer.id, name: customer.displayName, phone: customer.phonePrimary }
+          ? {
+              id: customer.id,
+              name: customer.displayName,
+              phone: customer.phonePrimary,
+              contactName: customer.contactName,
+              address: customer.addressText,
+            }
           : null,
         seller: { id: sale.sellerUserId, name: names.get(sale.sellerUserId) ?? null },
+        commercial: sale.commercialUserId
+          ? { id: sale.commercialUserId, name: names.get(sale.commercialUserId) ?? null }
+          : null,
         lines: sale.lines.map((line) => ({
           productName: line.productName,
           quantity: line.quantity,

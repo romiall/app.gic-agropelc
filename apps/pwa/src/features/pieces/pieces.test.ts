@@ -576,4 +576,28 @@ describe('adaptateurs', () => {
     expect(d1.donnees).toMatchObject({ resteDu: 20000, objet: 'vente', objetNumero: 'VTE-3' });
     expect(d2.donnees).toMatchObject({ resteDu: 0, objet: null, montant: 25000 });
   });
+
+  it('bon de vente et facture sans portefeuille local : reprennent nom, téléphone et adresse portés par la vente', () => {
+    const vente = {
+      ...VENTE,
+      docNumber: 'VTE-2026-000500',
+      customerId: 'cust-remote',
+      customerName: 'Supermarché Akwa',
+      customerPhone: '+237 699 00 11 22',
+      customerAddress: 'Rue Castelnau, Douala',
+    } as SaleView;
+    const bv = demandeBonDeVente(vente, refs({}));
+    const fa = demandeFacture(vente, refs({}));
+    if (bv.code !== 'BV' || fa.code !== 'FA') throw new Error('BV et FA attendus');
+    expect(bv.donnees).toMatchObject({
+      client: 'Supermarché Akwa',
+      telephone: '+237 699 00 11 22',
+      anonyme: false,
+    });
+    expect(fa.donnees).toMatchObject({
+      client: 'Supermarché Akwa',
+      telephone: '+237 699 00 11 22',
+      adresse: 'Rue Castelnau, Douala',
+    });
+  });
 });

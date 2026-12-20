@@ -11,6 +11,7 @@ import { Link, useParams } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
 import { businessDayOf, withinCancellationWindow } from '@gic/domain';
 import { clock } from '../../platform/composition.js';
+import { useOnline } from '../../platform/useOnline.js';
 import { holdsAnyRole, ROLE_SETS, ROUTES } from '../../app/screens.js';
 import { useRememberedNavigation } from '../navigation/navigation-store.js';
 import { useAuth } from '../auth/AuthContext.js';
@@ -19,9 +20,11 @@ import { EXPECTED_DIRECT_CANCEL } from './quota.js';
 import { formatBusinessDay, formatClockTime } from '../home/format-home.js';
 import { CommandResult } from './CommandResult.js';
 import { formatMoney, formatQuantity, unitLabel } from './format.js';
-import { BackLink, Badge } from '../../components/ui/index.js';
+import { AnchorButton, BackLink, Badge, LinkButton } from '../../components/ui/index.js';
+import { readPath, useOnlineRead } from './online-read.js';
 import { recentSales, saleStatusTone, type SaleView } from './recent-sales.js';
-import { rootCustomerId, useSalesReferences, type SalesReferences } from './references.js';
+import { useSalesReferences, type SalesReferences } from './references.js';
+import { buyerTelHref, resolveSaleBuyer, type RemoteBuyerContact } from './sale-customer.js';
 import { waitsForOtherUser } from './pending.js';
 import { settingValue } from './stock.js';
 import { MAX_COMMENT_LENGTH } from './sale-form.js';
@@ -32,6 +35,104 @@ import {
   demandeFacture,
   demandeRecuDeVente,
 } from '../pieces/adaptateurs-ventes.js';
+
+/** Réponse utile de `GET /api/v1/sales/{id}/receipt` pour compléter l'acheteur en ligne. */
+interface RemoteReceiptResponse {
+  readonly receipt: {
+    readonly customer: {
+      readonly id: string;
+      readonly name: string;
+      readonly phone: string | null;
+      readonly contactName?: string | null;
+      readonly address?: string | null;
+    } | null;
+    readonly seller?: { readonly id: string; readonly name: string | null } | null;
+    readonly commercial?: { readonly id: string; readonly name: string | null } | null;
+  };
+}
+
+/** Réponse utile de `GET /api/v1/sales/{id}` pour consulter en ligne une vente au-delà de 7 jours. */
+interface RemoteSaleResponse {
+  readonly sale: {
+    readonly id: string;
+    readonly docNumber: string;
+    readonly status: SaleView['status'];
+    readonly paymentStatus: SaleView['paymentStatus'];
+    readonly occurredAt: string;
+    readonly customerId: string | null;
+    readonly customer?: {
+      readonly id: string;
+      readonly displayName: string;
+      readonly contactName: string | null;
+      readonly phonePrimary: string | null;
+      readonly addressText: string | null;
+    } | null;
+    readonly customerName?: string | null;
+    readonly customerPhone?: string | null;
+    readonly customerContactName?: string | null;
+    readonly customerAddress?: string | null;
+    readonly sellerUserId: string;
+    readonly sellerName?: string | null;
+    readonly commercialUserId: string | null;
+    readonly commercialName?: string | null;
+    readonly fromLocationId: string;
+    readonly siteId: string;
+    readonly netTotalXaf: number;
+    readonly amountPaidXaf: number;
+    readonly balanceDueXaf: number;
+    readonly dueDate: string | null;
+    readonly capturedOffline: boolean;
+    readonly flags: readonly string[];
+    readonly lines: readonly {
+      readonly productId: string;
+      readonly productName: string;
+      readonly quantity: number;
+      readonly unitCode: string;
+      readonly unitPriceXaf: number;
+      readonly discountXaf: number;
+      readonly lineTotalXaf: number;
+      readonly cancelledXaf: number;
+    }[];
+  };
+}
+
+function fromRemoteSale(remote: RemoteSaleResponse['sale']): SaleView {
+  return {
+    id: remote.id,
+    docNumber: remote.docNumber,
+    status: remote.status,
+    paymentStatus: remote.paymentStatus,
+    occurredAt: remote.occurredAt,
+    customerId: remote.customerId,
+    customerName: remote.customer?.displayName ?? remote.customerName ?? null,
+    customerContactName: remote.customer?.contactName ?? remote.customerContactName ?? null,
+    customerPhone: remote.customer?.phonePrimary ?? remote.customerPhone ?? null,
+    customerAddress: remote.customer?.addressText ?? remote.customerAddress ?? null,
+    sellerUserId: remote.sellerUserId,
+    commercialUserId: remote.commercialUserId,
+    fromLocationId: remote.fromLocationId,
+    siteId: remote.siteId,
+    netTotalXaf: remote.netTotalXaf,
+    amountPaidXaf: remote.amountPaidXaf,
+    balanceDueXaf: remote.balanceDueXaf,
+    dueDate: remote.dueDate,
+    capturedOffline: remote.capturedOffline,
+    flags: remote.flags,
+    lines: remote.lines.map((line) => ({
+      productId: line.productId,
+      productName: line.productName,
+      quantity: line.quantity,
+      unitCode: line.unitCode,
+      unitPriceXaf: line.unitPriceXaf,
+      discountXaf: line.discountXaf,
+      lineTotalXaf: line.lineTotalXaf,
+      cancelledXaf: line.cancelledXaf,
+    })),
+    commandId: null,
+    rejection: null,
+    cancellationPending: false,
+  };
+}
 
 /** Encaissements actifs d'une vente servie par le serveur (reçus imprimables). */
 function salePayments(saleId: string, refs: SalesReferences) {
@@ -196,10 +297,44 @@ export function SaleDetailScreen() {
   const { saleId } = useParams();
   const { state } = useAuth();
   const userId = state.status === 'unlocked' ? state.userId : undefined;
+  const online = useOnline();
   const refs = useSalesReferences();
   const navigation = useRememberedNavigation(userId);
   const [cancelling, setCancelling] = useState(false);
   const [cancelCommandId, setCancelCommandId] = useState<string>();
+
+  const localSale =
+    refs && saleId ? recentSales(refs).find((candidate) => candidate.id === saleId) : undefined;
+  const localBuyer =
+    refs && localSale ? resolveSaleBuyer(localSale.customerId, localSale, refs) : undefined;
+  // Vente au-delà de 7 jours (hors jeu `sales_recent`) : lue en ligne quand le réseau est disponible.
+  const remoteSaleKey =
+    refs && userId && saleId && !localSale ? `/api/v1/sales/${encodeURIComponent(saleId)}` : null;
+  const remoteSaleRead = useOnlineRead(
+    remoteSaleKey,
+    (key) => readPath<RemoteSaleResponse>(key),
+    online,
+    '',
+  );
+  // Vente locale déjà en cache dont l'acheteur manque encore sur l'appareil (rôles sans jeu `customers`,
+  // ou projection antérieure à l'enrichissement) : le reçu serveur (`sales.sale.read`) complète nom et téléphone.
+  const receiptKey =
+    refs &&
+    userId &&
+    localSale &&
+    localSale.customerId !== null &&
+    !localBuyer?.onDevice &&
+    !localBuyer?.displayName &&
+    !localBuyer?.phonePrimary &&
+    localSale.commandId === null
+      ? `/api/v1/sales/${encodeURIComponent(localSale.id)}/receipt`
+      : null;
+  const receiptRead = useOnlineRead(
+    receiptKey,
+    (key) => readPath<RemoteReceiptResponse>(key),
+    online,
+    '',
+  );
 
   if (!refs || !userId) {
     return (
@@ -209,9 +344,18 @@ export function SaleDetailScreen() {
     );
   }
 
-  const sale = recentSales(refs).find((candidate) => candidate.id === saleId);
+  const remoteSaleData = remoteSaleRead.data?.sale;
+  const sale = localSale ?? (remoteSaleData ? fromRemoteSale(remoteSaleData) : undefined);
   const back = <BackLink to={ROUTES.sales}>{t('sales.detail.back')}</BackLink>;
   if (!sale) {
+    if (remoteSaleKey !== null && online && !remoteSaleRead.failed) {
+      return (
+        <section className="sale" aria-busy="true">
+          {back}
+          <p className="home-muted">{t('sales.loading')}</p>
+        </section>
+      );
+    }
     return (
       <section className="sale">
         {back}
@@ -220,14 +364,60 @@ export function SaleDetailScreen() {
     );
   }
 
-  // Vente d'un compte absorbé depuis : rattachée au compte conservé (BR-CRM-007).
-  const customerId = sale.customerId ? rootCustomerId(refs.customerAlias, sale.customerId) : null;
-  const customer = customerId
-    ? refs.customers.find((candidate) => candidate.id === customerId)
-    : undefined;
+  const remoteCustomer = receiptRead.data?.receipt.customer;
+  const remoteBuyer: RemoteBuyerContact | null = remoteCustomer
+    ? {
+        id: remoteCustomer.id,
+        displayName: remoteCustomer.name,
+        contactName: remoteCustomer.contactName ?? null,
+        phonePrimary: remoteCustomer.phone,
+        addressText: remoteCustomer.address ?? null,
+      }
+    : remoteSaleData?.customer
+      ? {
+          id: remoteSaleData.customer.id,
+          displayName: remoteSaleData.customer.displayName,
+          contactName: remoteSaleData.customer.contactName,
+          phonePrimary: remoteSaleData.customer.phonePrimary,
+          addressText: remoteSaleData.customer.addressText,
+        }
+      : null;
+  const buyer = resolveSaleBuyer(sale.customerId, sale, refs, remoteBuyer);
+  const saleForPieces: SaleView = {
+    ...sale,
+    customerName: buyer.displayName ?? sale.customerName,
+    customerContactName: buyer.contactName ?? sale.customerContactName,
+    customerPhone: buyer.phonePrimary ?? sale.customerPhone,
+    customerAddress: buyer.addressText ?? sale.customerAddress,
+  };
+  const buyerLabel =
+    sale.customerId === null
+      ? t('sales.list.anonymous')
+      : (buyer.displayName ?? t('sales.list.unknown_customer'));
+  const sellerName =
+    refs.users.find((candidate) => candidate.id === sale.sellerUserId)?.full_name ??
+    receiptRead.data?.receipt.seller?.name ??
+    remoteSaleData?.sellerName ??
+    null;
+  const sellerLabel =
+    sale.sellerUserId === userId
+      ? t('sales.detail.seller_you')
+      : sellerName
+        ? t('sales.detail.seller_name', { name: sellerName })
+        : null;
+  const commercialName =
+    sale.commercialUserId && sale.commercialUserId !== sale.sellerUserId
+      ? (refs.users.find((candidate) => candidate.id === sale.commercialUserId)?.full_name ??
+        receiptRead.data?.receipt.commercial?.name ??
+        remoteSaleData?.commercialName ??
+        null)
+      : null;
+  const showBuyerContact = Boolean(buyer.contactName && buyer.contactName !== buyer.displayName);
+  const roles = navigation?.roles ?? [];
   const location = refs.locations.find((candidate) => candidate.id === sale.fromLocationId);
   const doc = sale.docNumber ?? t('sales.pending_number');
   const cancellable =
+    localSale !== undefined &&
     (sale.status === 'CONFIRMED' || sale.status === 'PENDING') &&
     !sale.cancellationPending &&
     !cancelCommandId;
@@ -255,10 +445,35 @@ export function SaleDetailScreen() {
           {location ? ` · ${location.name}` : ''}
         </p>
         <p className="receipt-meta">
-          {customer?.display_name ?? t('sales.list.anonymous')}
-          {sale.sellerUserId === userId ? ` · ${t('sales.detail.seller_you')}` : ''}
+          {buyerLabel}
+          {sellerLabel ? ` · ${sellerLabel}` : ''}
+          {commercialName
+            ? ` · ${t('sales.detail.commercial_name', { name: commercialName })}`
+            : ''}
           {sale.capturedOffline ? ` · ${t('sales.detail.offline_captured')}` : ''}
         </p>
+        {sale.customerId !== null &&
+        (buyer.phonePrimary || showBuyerContact || buyer.addressText) ? (
+          <p className="receipt-meta receipt-buyer">
+            {buyer.phonePrimary ? (
+              <>
+                <span>{t('sales.detail.buyer_phone')}</span>{' '}
+                <a className="receipt-phone" href={buyerTelHref(buyer.phonePrimary)}>
+                  {buyer.phonePrimary}
+                </a>
+              </>
+            ) : null}
+            {buyer.phonePrimary && showBuyerContact ? ' · ' : ''}
+            {showBuyerContact ? t('sales.detail.buyer_contact', { name: buyer.contactName }) : null}
+            {(buyer.phonePrimary || showBuyerContact) && buyer.addressText ? ' · ' : ''}
+            {buyer.addressText ?? null}
+          </p>
+        ) : null}
+        {sale.balanceDueXaf > 0 && sale.dueDate ? (
+          <p className="receipt-meta">
+            {t('sales.detail.due_date', { date: formatBusinessDay(sale.dueDate) })}
+          </p>
+        ) : null}
         <ul className="receipt-lines">
           {sale.lines.map((line, index) => (
             <li key={`${line.productId}-${index}`}>
@@ -311,12 +526,21 @@ export function SaleDetailScreen() {
       ) : null}
 
       <div className="result-actions no-print">
-        {sale.customerId &&
-        customer &&
+        {buyer.phonePrimary ? (
+          <AnchorButton href={buyerTelHref(buyer.phonePrimary)} variant="tonal" icon="phone">
+            {t('sales.detail.call_buyer')}
+          </AnchorButton>
+        ) : null}
+        {buyer.id && holdsAnyRole(roles, ROLE_SETS.customerRead) && (buyer.onDevice || online) ? (
+          <LinkButton to={ROUTES.customer(buyer.id)} variant="outline" icon="user">
+            {t('sales.detail.customer_sheet')}
+          </LinkButton>
+        ) : null}
+        {buyer.id &&
         sale.balanceDueXaf > 0 &&
         sale.status === 'CONFIRMED' &&
-        holdsAnyRole(navigation?.roles ?? [], ROLE_SETS.paymentRecord) ? (
-          <Link to={ROUTES.collectFor(customer.id, sale.id)} className="action action-compact">
+        holdsAnyRole(roles, ROLE_SETS.paymentRecord) ? (
+          <Link to={ROUTES.collectFor(buyer.id, sale.id)} className="action action-compact">
             <span className="action-label">{t('sales.detail.collect')}</span>
           </Link>
         ) : null}
@@ -337,14 +561,14 @@ export function SaleDetailScreen() {
         cle={`BV:${sale.id}`}
         annulee={sale.status === 'CANCELLED'}
         libelle={t('sales.detail.print')}
-        demande={() => demandeBonDeVente(sale, refs)}
+        demande={() => demandeBonDeVente(saleForPieces, refs)}
       />
       {sale.customerId ? (
         <PieceAction
           cle={`FA:${sale.id}`}
           annulee={sale.status === 'CANCELLED'}
           libelle={t('piece.invoice')}
-          demande={() => demandeFacture(sale, refs)}
+          demande={() => demandeFacture(saleForPieces, refs)}
         />
       ) : null}
       {salePayments(sale.id, refs).map((payment) => (
@@ -353,7 +577,7 @@ export function SaleDetailScreen() {
           cle={`RE:${payment.id}`}
           annulee={payment.status === 'CANCELLED'}
           libelle={t('piece.receipt_of', { doc: payment.doc_number })}
-          demande={() => demandeRecuDeVente(sale, payment, refs)}
+          demande={() => demandeRecuDeVente(saleForPieces, payment, refs)}
         />
       ))}
       {cancellable && foreignPending ? (

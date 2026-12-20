@@ -36,12 +36,18 @@ export interface SaleView {
   readonly paymentStatus: SaleData['payment_status'] | null;
   readonly occurredAt: string;
   readonly customerId: string | null;
+  readonly customerName: string | null;
+  readonly customerContactName: string | null;
+  readonly customerPhone: string | null;
+  readonly customerAddress: string | null;
   readonly sellerUserId: string;
+  readonly commercialUserId: string | null;
   readonly fromLocationId: string;
   readonly siteId: string | null;
   readonly netTotalXaf: number;
   readonly amountPaidXaf: number;
   readonly balanceDueXaf: number;
+  readonly dueDate: string | null;
   readonly capturedOffline: boolean;
   readonly flags: readonly string[];
   readonly lines: readonly SaleViewLine[];
@@ -75,12 +81,18 @@ function fromProjection(sale: SaleData, cancellationPending: boolean): SaleView 
     paymentStatus: sale.payment_status,
     occurredAt: sale.occurred_at,
     customerId: sale.customer_id,
+    customerName: sale.customer_display_name ?? null,
+    customerContactName: sale.customer_contact_name ?? null,
+    customerPhone: sale.customer_phone_primary ?? null,
+    customerAddress: sale.customer_address_text ?? null,
     sellerUserId: sale.seller_user_id,
+    commercialUserId: sale.commercial_user_id,
     fromLocationId: sale.from_location_id,
     siteId: sale.site_id,
     netTotalXaf: sale.net_total_xaf,
     amountPaidXaf: sale.amount_paid_xaf,
     balanceDueXaf: sale.balance_due_xaf,
+    dueDate: sale.due_date,
     capturedOffline: sale.captured_offline,
     flags: sale.flags,
     lines: sale.lines.map((line) => ({
@@ -140,13 +152,19 @@ function fromCommand(
     paymentStatus: paid >= total ? 'PAID' : paid > 0 ? 'PARTIALLY_PAID' : 'UNPAID',
     occurredAt: command.occurred_at,
     customerId: payload.customerId ?? null,
+    customerName: null,
+    customerContactName: null,
+    customerPhone: null,
+    customerAddress: null,
     sellerUserId: command.author_user_id,
+    commercialUserId: null,
     fromLocationId: payload.fromLocationId,
     siteId:
       refs.locations.find((location) => location.id === payload.fromLocationId)?.site_id ?? null,
     netTotalXaf: total,
     amountPaidXaf: paid,
     balanceDueXaf: Math.max(0, total - paid),
+    dueDate: null,
     capturedOffline: command.captured_offline,
     flags: [],
     lines,

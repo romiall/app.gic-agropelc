@@ -489,9 +489,11 @@ describe('projections /sync/pull des jeux orders, sales_recent, cash (P4-11)', (
       id: openOrder,
       status: 'CONFIRMED',
       customer_id: custA,
+      customer_display_name: 'Restaurant du port',
       fulfilment_location_id: storeA,
       total_estimated_xaf: 2 * PRICE,
     });
+    expect(typeof (open?.data as Record<string, unknown>).customer_phone_primary).toBe('string');
     expect((open?.data as { lines: unknown[] }).lines).toEqual([
       expect.objectContaining({
         quantity_base: 2,
@@ -530,10 +532,21 @@ describe('projections /sync/pull des jeux orders, sales_recent, cash (P4-11)', (
     expect(sales.has(saleDelivered)).toBe(true);
     expect(sales.has(saleB)).toBe(false);
     const sale = latest(own, 'SALE', saleOpen)?.data as Record<string, unknown>;
-    expect(sale).toMatchObject({ order_id: openOrder, total_xaf: 2 * PRICE, status: 'CONFIRMED' });
+    expect(sale).toMatchObject({
+      order_id: openOrder,
+      total_xaf: 2 * PRICE,
+      status: 'CONFIRMED',
+      customer_display_name: 'Restaurant du port',
+    });
+    expect(typeof sale['customer_phone_primary']).toBe('string');
     expect(costKeys(sale)).toEqual([]);
     const payment = latest(own, 'CUSTOMER_PAYMENT', paymentA)?.data as Record<string, unknown>;
-    expect(payment).toMatchObject({ amount_xaf: 1000, payment_method_code: 'ESPECES' });
+    expect(payment).toMatchObject({
+      amount_xaf: 1000,
+      payment_method_code: 'ESPECES',
+      customer_display_name: 'Restaurant du port',
+    });
+    expect(typeof payment['customer_phone_primary']).toBe('string');
     expect(payment['allocations']).toEqual([
       expect.objectContaining({ sale_id: saleDelivered, amount_xaf: 1000 }),
     ]);

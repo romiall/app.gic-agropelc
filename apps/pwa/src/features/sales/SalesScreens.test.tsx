@@ -3,6 +3,7 @@ import { render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { MemoryRouter, Route, Routes } from 'react-router-dom';
 import { getDb, type OutboxCommand } from '../../storage/db.js';
+import * as apiClient from '../../sync/api-client.js';
 import { IDS, SALE_ID, meSettingRow, saleRow, seedSalesFixtures } from './fixtures.js';
 import { SaleDetailScreen } from './SaleDetailScreen.js';
 import { SalesListScreen } from './SalesListScreen.js';
@@ -102,6 +103,8 @@ describe('Ventes récentes et détail (ECR-VEN-05)', () => {
   });
 
   afterEach(async () => {
+    vi.restoreAllMocks();
+    await getDb().navigation.clear();
     await getDb().projections.clear();
     await getDb().outbox.clear();
   });
@@ -214,6 +217,18 @@ describe('Ventes récentes et détail (ECR-VEN-05)', () => {
     expect(within(receipt).getByText('Reste dû')).toBeInTheDocument();
     expect(within(receipt).getByText('2 000 F CFA')).toBeInTheDocument();
     expect(within(receipt).getByText(/Boutique Mvog-Mbi · Vendeur : vous/)).toBeInTheDocument();
+    expect(within(receipt).getByRole('link', { name: '+237 699 11 22 33' })).toHaveAttribute(
+      'href',
+      'tel:+237699112233',
+    );
+    expect(screen.getByRole('link', { name: 'Appeler l’acheteur' })).toHaveAttribute(
+      'href',
+      'tel:+237699112233',
+    );
+    expect(screen.getByRole('link', { name: 'Fiche client' })).toHaveAttribute(
+      'href',
+      `/clients/${IDS.customer}`,
+    );
   });
 
   it('annulation directe d’une vente payée en partie : sort de la somme exigé, puis commande envoyée', async () => {
@@ -337,5 +352,171 @@ describe('Ventes récentes et détail (ECR-VEN-05)', () => {
   it('vente inconnue de l’appareil : message explicite', async () => {
     renderAt('/ventes/01900000-0000-7000-8000-0000000000ff');
     expect(await screen.findByText(/Vente introuvable sur cet appareil/)).toBeInTheDocument();
+  });
+
+  it('profil Finance / assistante administrative sans jeu customers : voit le nom et le téléphone de l’acheteur (hors ligne via projection)', async () => {
+    const db = getDb();
+    const OTHER_SELLER = '01900000-0000-7000-8000-000000000009';
+    // Aucun client dans le portefeuille local (S-12) : seuls les champs portés par la vente sont présents.
+    await db.projections.delete(`customers:CUSTOMER:${IDS.customer}`);
+    await db.projections.put({
+      key: `user:USER:${OTHER_SELLER}`,
+      dataset: 'user',
+      entity_type: 'USER',
+      entity_id: OTHER_SELLER,
+      scope_type: 'GLOBAL',
+      scope_id: null,
+      seq: 1,
+      row_version: 1,
+      data: { id: OTHER_SELLER, full_name: 'Romuald Commercial', status: 'ACTIVE' },
+    });
+    await db.navigation.put({
+      user_id: IDS.user,
+      roles: ['FINANCE'],
+      sections: [],
+      saved_at: '2026-10-10T08:00:00.000Z',
+    });
+    await db.projections.put(
+      saleRow({
+        seller_user_id: OTHER_SELLER,
+        customer_display_name: 'Restaurant Le Baobab',
+        customer_contact_name: 'M. Kamga',
+        customer_phone_primary: '+237 677 44 55 66',
+        customer_address_text: 'Bonabéri, Douala',
+      }),
+    );
+
+    const listView = renderAt('/ventes');
+    const saleLink = await screen.findByRole('link', { name: 'Ouvrir la vente VTE-2026-000123' });
+    expect(saleLink).toHaveTextContent('Restaurant Le Baobab');
+    expect(saleLink).toHaveTextContent('+237 677 44 55 66');
+    expect(screen.queryByRole('link', { name: 'Nouvelle vente' })).not.toBeInTheDocument();
+    listView.unmount();
+
+    renderAt(`/ventes/${SALE_ID}`);
+    const receipt = await screen.findByRole('article', { name: /Reçu VTE-2026-000123/ });
+    expect(
+      within(receipt).getByText(/Restaurant Le Baobab · Vendeur : Romuald Commercial/),
+    ).toBeInTheDocument();
+    expect(within(receipt).getByRole('link', { name: '+237 677 44 55 66' })).toHaveAttribute(
+      'href',
+      'tel:+237677445566',
+    );
+    expect(within(receipt).getByText(/Contact : M\. Kamga/)).toBeInTheDocument();
+    expect(within(receipt).getByText(/Bonabéri, Douala/)).toBeInTheDocument();
+    expect(screen.getByRole('link', { name: 'Appeler l’acheteur' })).toHaveAttribute(
+      'href',
+      'tel:+237677445566',
+    );
+    expect(screen.getByRole('link', { name: 'Fiche client' })).toHaveAttribute(
+      'href',
+      `/clients/${IDS.customer}`,
+    );
+    expect(screen.getByRole('link', { name: 'Encaisser le reste dû' })).toHaveAttribute(
+      'href',
+      `/encaisser?client=${IDS.customer}&vente=${SALE_ID}`,
+    );
+  });
+
+  it('vente déjà en cache sans coordonnées acheteur : complète nom et téléphone via le reçu en ligne', async () => {
+    const db = getDb();
+    await db.projections.delete(`customers:CUSTOMER:${IDS.customer}`);
+    await db.navigation.put({
+      user_id: IDS.user,
+      roles: ['FINANCE'],
+      sections: [],
+      saved_at: '2026-10-10T08:00:00.000Z',
+    });
+    vi.spyOn(apiClient, 'authorizedRequest').mockImplementation((async (_db, path) => {
+      if (path === `/api/v1/sales/${SALE_ID}/receipt`) {
+        return {
+          ok: true,
+          data: {
+            receipt: {
+              customer: {
+                id: IDS.customer,
+                name: 'Grossiste Marché Central',
+                phone: '+237 690 12 34 56',
+                contactName: 'M. Siddi',
+                address: 'Marché Central, Douala',
+              },
+              seller: { id: IDS.user, name: 'Vendeur Test' },
+            },
+          },
+        };
+      }
+      return { ok: false, reason: 'HTTP_ERROR', status: 404, body: undefined };
+    }) as typeof apiClient.authorizedRequest);
+
+    renderAt(`/ventes/${SALE_ID}`);
+    const receipt = await screen.findByRole('article', { name: /Reçu VTE-2026-000123/ });
+    expect(await within(receipt).findByRole('link', { name: '+237 690 12 34 56' })).toHaveAttribute(
+      'href',
+      'tel:+237690123456',
+    );
+    expect(within(receipt).getByText(/Grossiste Marché Central/)).toBeInTheDocument();
+  });
+
+  it('vente au-delà de 7 jours : consultée en ligne avec nom et téléphone de l’acheteur', async () => {
+    const OLD_SALE = '01900000-0000-7000-8000-0000000000fe';
+    const REMOTE_CUSTOMER = '01900000-0000-7000-8000-000000000079';
+    vi.spyOn(apiClient, 'authorizedRequest').mockImplementation((async (_db, path) => {
+      if (path === `/api/v1/sales/${OLD_SALE}`) {
+        return {
+          ok: true,
+          data: {
+            sale: {
+              id: OLD_SALE,
+              docNumber: 'VTE-2026-000010',
+              status: 'CONFIRMED',
+              paymentStatus: 'PAID',
+              occurredAt: '2026-09-15T10:00:00.000Z',
+              customerId: REMOTE_CUSTOMER,
+              customer: {
+                id: REMOTE_CUSTOMER,
+                displayName: 'Hôtel Akwa',
+                contactName: 'Mme Ndongo',
+                phonePrimary: '+237 655 88 99 00',
+                addressText: 'Akwa, Douala',
+              },
+              sellerUserId: '01900000-0000-7000-8000-000000000009',
+              sellerName: 'Commercial Terrain',
+              commercialUserId: null,
+              fromLocationId: IDS.pos,
+              siteId: IDS.site,
+              netTotalXaf: 15000,
+              amountPaidXaf: 15000,
+              balanceDueXaf: 0,
+              dueDate: null,
+              capturedOffline: false,
+              flags: [],
+              lines: [
+                {
+                  productId: IDS.chicken,
+                  productName: 'Poulet de chair',
+                  quantity: 5,
+                  unitCode: 'U',
+                  unitPriceXaf: 3000,
+                  discountXaf: 0,
+                  lineTotalXaf: 15000,
+                  cancelledXaf: 0,
+                },
+              ],
+            },
+          },
+        };
+      }
+      return { ok: false, reason: 'HTTP_ERROR', status: 404, body: undefined };
+    }) as typeof apiClient.authorizedRequest);
+
+    renderAt(`/ventes/${OLD_SALE}`);
+    const receipt = await screen.findByRole('article', { name: /Reçu VTE-2026-000010/ });
+    expect(
+      within(receipt).getByText(/Hôtel Akwa · Vendeur : Commercial Terrain/),
+    ).toBeInTheDocument();
+    expect(within(receipt).getByRole('link', { name: '+237 655 88 99 00' })).toHaveAttribute(
+      'href',
+      'tel:+237655889900',
+    );
   });
 });

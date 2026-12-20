@@ -148,6 +148,56 @@ function recentScopeOf(
   return undefined;
 }
 
+/**
+ * Coordonnées de l'acheteur rattachées aux projections de vente, commande et encaissement : permet
+ * aux profils qui ne téléchargent pas le jeu `customers` (Finance, Supervision, Direction, ou client
+ * hors PDV) de lire le nom et le téléphone du client directement depuis la vente, hors ligne compris
+ * (compte conservé en cas de fusion, BR-CRM-007). Aucun coût ni donnée sensible (RC-05).
+ */
+async function customerContactOf(
+  executor: Kysely<DB> | Transaction<DB>,
+  customerId: string | null,
+): Promise<
+  | {
+      readonly display_name: string;
+      readonly contact_name: string | null;
+      readonly phone_primary: string | null;
+      readonly address_text: string | null;
+    }
+  | undefined
+> {
+  if (customerId === null) return undefined;
+  const seen = new Set<string>();
+  let currentId: string | null = customerId;
+  let lastRow:
+    | {
+        readonly display_name: string;
+        readonly contact_name: string | null;
+        readonly phone_primary: string | null;
+        readonly address_text: string | null;
+        readonly merged_into_id: Buffer | null;
+      }
+    | undefined;
+  for (let hop = 0; hop < 6 && currentId !== null && !seen.has(currentId); hop += 1) {
+    seen.add(currentId);
+    const row = await executor
+      .selectFrom('crm_customers')
+      .select(['display_name', 'contact_name', 'phone_primary', 'address_text', 'merged_into_id'])
+      .where('id', '=', toBin(currentId))
+      .executeTakeFirst();
+    if (!row) break;
+    lastRow = row;
+    currentId = fromBinOrNull(row.merged_into_id);
+  }
+  if (!lastRow) return undefined;
+  return {
+    display_name: lastRow.display_name,
+    contact_name: lastRow.contact_name,
+    phone_primary: lastRow.phone_primary,
+    address_text: lastRow.address_text,
+  };
+}
+
 /** Fenêtre du jeu `sales_recent` (01-architecture-offline.md §3.1 : « des 7 derniers jours »). */
 const RECENT_7_DAYS = sql<boolean>`occurred_at >= (UTC_TIMESTAMP(6) - INTERVAL 7 DAY)`;
 
@@ -2148,6 +2198,7 @@ const ENTITY_PROJECTIONS: Record<string, EntityProjectionReader> = {
       .where('order_id', '=', row.id)
       .orderBy('line_no', 'asc')
       .execute();
+    const customer = await customerContactOf(executor, fromBin(row.customer_id));
     return {
       id: fromBin(row.id),
       doc_number: row.doc_number,
@@ -2179,6 +2230,10 @@ const ENTITY_PROJECTIONS: Record<string, EntityProjectionReader> = {
         quoted_unit_price_xaf: Number(line.quoted_unit_price_xaf),
         line_total_xaf: Number(line.line_total_xaf),
       })),
+      customer_display_name: customer?.display_name ?? null,
+      customer_contact_name: customer?.contact_name ?? null,
+      customer_phone_primary: customer?.phone_primary ?? null,
+      customer_address_text: customer?.address_text ?? null,
     };
   },
 
@@ -2253,6 +2308,7 @@ const ENTITY_PROJECTIONS: Record<string, EntityProjectionReader> = {
       .orderBy('allocated_at', 'asc')
       .orderBy('id', 'asc')
       .execute();
+    const customer = await customerContactOf(executor, fromBinOrNull(row.customer_id));
     return {
       id: fromBin(row.id),
       doc_number: row.doc_number,
@@ -2300,6 +2356,10 @@ const ENTITY_PROJECTIONS: Record<string, EntityProjectionReader> = {
         amount_xaf: Number(allocation.amount_xaf),
         status: allocation.status,
       })),
+      customer_display_name: customer?.display_name ?? null,
+      customer_contact_name: customer?.contact_name ?? null,
+      customer_phone_primary: customer?.phone_primary ?? null,
+      customer_address_text: customer?.address_text ?? null,
     };
   },
 
@@ -2344,6 +2404,7 @@ const ENTITY_PROJECTIONS: Record<string, EntityProjectionReader> = {
       .orderBy('allocated_at', 'asc')
       .orderBy('id', 'asc')
       .execute();
+    const customer = await customerContactOf(executor, fromBinOrNull(row.customer_id));
     return {
       id: fromBin(row.id),
       doc_number: row.doc_number,
@@ -2369,6 +2430,8 @@ const ENTITY_PROJECTIONS: Record<string, EntityProjectionReader> = {
         amount_xaf: Number(allocation.amount_xaf),
         status: allocation.status,
       })),
+      customer_display_name: customer?.display_name ?? null,
+      customer_phone_primary: customer?.phone_primary ?? null,
     };
   },
 

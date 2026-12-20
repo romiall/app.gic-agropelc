@@ -23,6 +23,7 @@ import {
   orderStatusTone,
 } from './open-orders.js';
 import { rootCustomerId, useSalesReferences } from './references.js';
+import { resolveSaleBuyer } from './sale-customer.js';
 
 type Filter = 'all' | 'to_deliver' | 'waiting_stock';
 
@@ -31,6 +32,8 @@ interface ClosedOrder {
   readonly docNumber: string;
   readonly status: string;
   readonly customerId: string;
+  readonly customerName?: string | null;
+  readonly customerPhone?: string | null;
   readonly totalEstimatedXaf: number;
   readonly occurredAt: string;
 }
@@ -126,7 +129,8 @@ export function OrdersScreen() {
         <ul className="doc-list">
           {orders.map((order) => {
             const doc = order.docNumber ?? t('sales.pending_number');
-            const customer = customers.get(order.customerId)?.display_name;
+            const buyer = resolveSaleBuyer(order.customerId, order, refs);
+            const customer = buyer.displayName;
             return (
               <li key={order.id}>
                 <Link
@@ -136,6 +140,9 @@ export function OrdersScreen() {
                 >
                   <span className="doc-main">
                     <strong>{customer ?? doc}</strong>
+                    {buyer.phonePrimary ? (
+                      <small className="doc-phone">{buyer.phonePrimary}</small>
+                    ) : null}
                     <small>
                       {formatMoment(order.occurredAt, today)}
                       {customer ? ` · ${doc}` : ''}
@@ -185,23 +192,27 @@ export function OrdersScreen() {
           <p className="home-muted">{t('orders.list.closed_empty')}</p>
         ) : (
           <ul className="doc-list">
-            {closed.orders.map((order) => (
-              <li key={order.id} className="doc-row">
-                <span className="doc-main">
-                  <strong>{order.docNumber}</strong>
-                  <small>
-                    {formatMoment(order.occurredAt, today)}
-                    {customers.get(order.customerId)
-                      ? ` · ${customers.get(order.customerId)?.display_name}`
-                      : ''}
-                  </small>
-                </span>
-                <span className="doc-side">
-                  <strong>{formatMoney(order.totalEstimatedXaf)}</strong>
-                  <Badge tone="muted">{t(`orders.status.${order.status}`)}</Badge>
-                </span>
-              </li>
-            ))}
+            {closed.orders.map((order) => {
+              const closedCustomer = customers.get(order.customerId);
+              const closedName = closedCustomer?.display_name ?? order.customerName ?? null;
+              const closedPhone = closedCustomer?.phone_primary ?? order.customerPhone ?? null;
+              return (
+                <li key={order.id} className="doc-row">
+                  <span className="doc-main">
+                    <strong>{order.docNumber}</strong>
+                    {closedPhone ? <small className="doc-phone">{closedPhone}</small> : null}
+                    <small>
+                      {formatMoment(order.occurredAt, today)}
+                      {closedName ? ` · ${closedName}` : ''}
+                    </small>
+                  </span>
+                  <span className="doc-side">
+                    <strong>{formatMoney(order.totalEstimatedXaf)}</strong>
+                    <Badge tone="muted">{t(`orders.status.${order.status}`)}</Badge>
+                  </span>
+                </li>
+              );
+            })}
           </ul>
         )}
       </section>

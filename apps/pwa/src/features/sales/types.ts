@@ -779,6 +779,11 @@ export interface SalesOrderData {
   readonly occurred_at: string;
   readonly version: number;
   readonly lines: readonly SalesOrderLineData[];
+  /** Coordonnées de l'acheteur portées par la projection (rôles sans jeu `customers`). */
+  readonly customer_display_name?: string | null;
+  readonly customer_contact_name?: string | null;
+  readonly customer_phone_primary?: string | null;
+  readonly customer_address_text?: string | null;
 }
 
 export interface SalesOrderLineData {
@@ -828,6 +833,11 @@ export interface SaleData {
     readonly amount_xaf: number;
     readonly status: 'ACTIVE' | 'REVERSED';
   }[];
+  /** Coordonnées de l'acheteur portées par la projection (rôles sans jeu `customers`). */
+  readonly customer_display_name?: string | null;
+  readonly customer_contact_name?: string | null;
+  readonly customer_phone_primary?: string | null;
+  readonly customer_address_text?: string | null;
 }
 
 export interface SaleLineData {
@@ -862,4 +872,7 @@ export interface CustomerPaymentData {
   readonly cash_account_id?: string | null;
   readonly refunded_xaf?: number;
   readonly occurred_at: string;
+  /** Coordonnées de l'acheteur portées par la projection (rôles sans jeu `customers`). */
+  readonly customer_display_name?: string | null;
+  readonly customer_phone_primary?: string | null;
 }
