@@ -171,6 +171,14 @@ export interface SessionRecord {
   /** `refresh_token` chiffré (AES-GCM, clé dérivée du PIN) ; jamais en clair au repos. */
   encrypted_refresh_token: string;
   iv: string;
+  /** Clé AES-GCM non extractible conservée pendant la fenêtre de déverrouillage (30 min d'inactivité). */
+  unlock_key?: CryptoKey;
+  /** Échéance (ms epoch) de la fenêtre de déverrouillage avant retour au code PIN. */
+  unlock_expires_at?: number;
+  /** Jeton d'accès chiffré (AES-GCM, même clé) partagé entre rechargements et onglets. */
+  encrypted_access_token?: string;
+  access_token_iv?: string;
+  access_token_expires_at?: number;
 }
 
 export interface PinLock {

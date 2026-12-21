@@ -22,8 +22,13 @@ import { getDb } from '../../storage/db.js';
 import { getOrCreateDeviceId } from '../../storage/device.js';
 import { idGenerator } from '../../platform/composition.js';
 import {
-  hasLocalSession,
+  clearUnlockWindow,
+  persistUnlockWindow,
+  readUnlockExpiry,
+  restoreUnlockedSession,
   setupPin as persistPin,
+  touchUnlockWindow,
+  UNLOCK_IDLE_TIMEOUT_MS,
   unlockWithPin as tryUnlockWithPin,
   wipeDownloadedData,
 } from '../../storage/session.js';
@@ -80,12 +85,23 @@ export interface AuthContextValue {
   cancelPasswordChange(): void;
   submitNewPin(pin: string): Promise<void>;
   unlockWithPin(pin: string): Promise<void>;
+  /** Verrouille l'écran par code PIN sans déconnecter l'appareil (session locale conservée). */
+  lock?(): Promise<void>;
   logout(): Promise<void>;
 }
 
 const AuthReactContext = createContext<AuthContextValue | undefined>(undefined);
 
-export function AuthProvider({ children }: { readonly children: ReactNode }) {
+const ACTIVITY_EVENTS = ['pointerdown', 'keydown', 'touchstart', 'wheel', 'scroll'] as const;
+
+export function AuthProvider({
+  children,
+  idleTimeoutMs = UNLOCK_IDLE_TIMEOUT_MS,
+}: {
+  readonly children: ReactNode;
+  /** Durée d'inactivité avant reverrouillage par PIN (30 min par défaut ; surchargeable en test). */
+  readonly idleTimeoutMs?: number;
+}) {
   const db = useMemo(() => getDb(), []);
   const [state, setState] = useState<AuthState>({ status: 'loading' });
   const [deviceId, setDeviceId] = useState<string>();
@@ -102,15 +118,33 @@ export function AuthProvider({ children }: { readonly children: ReactNode }) {
     let cancelled = false;
     void (async () => {
       const id = await getOrCreateDeviceId(db, idGenerator);
-      const locked = await hasLocalSession(db);
+      const restored = await restoreUnlockedSession(db);
       if (cancelled) return;
       setDeviceId(id);
-      setState(locked ? { status: 'locked' } : { status: 'login_required' });
+      if (restored.ok) {
+        setSessionRuntime({
+          userId: restored.userId,
+          deviceId: id,
+          deviceStatus: restored.deviceStatus,
+          refreshToken: restored.refreshToken,
+          accessToken: restored.accessToken,
+          accessTokenExpiresAt: restored.accessTokenExpiresAt,
+          pinKey: restored.pinKey,
+        });
+        void touchUnlockWindow(db, Date.now() + idleTimeoutMs);
+        setState({
+          status: 'unlocked',
+          userId: restored.userId,
+          deviceStatus: restored.deviceStatus,
+        });
+        return;
+      }
+      setState(restored.reason === 'LOCKED' ? { status: 'locked' } : { status: 'login_required' });
     })();
     return () => {
       cancelled = true;
     };
-  }, [db]);
+  }, [db, idleTimeoutMs]);
 
   const loginWithPassword = useCallback(
     async (phone: string, password: string) => {
@@ -195,19 +229,26 @@ export function AuthProvider({ children }: { readonly children: ReactNode }) {
         refreshToken: staged.refreshToken,
         pin,
       });
+      const accessTokenExpiresAt = staged.issuedAt + staged.expiresIn * 1000;
+      await persistUnlockWindow(db, {
+        pinKey,
+        expiresAt: Date.now() + idleTimeoutMs,
+        accessToken: staged.accessToken,
+        accessTokenExpiresAt,
+      });
       setSessionRuntime({
         userId: staged.userId,
         deviceId,
         deviceStatus: staged.deviceStatus,
         refreshToken: staged.refreshToken,
         accessToken: staged.accessToken,
-        accessTokenExpiresAt: staged.issuedAt + staged.expiresIn * 1000,
+        accessTokenExpiresAt,
         pinKey,
       });
       setStaged(undefined);
       setState({ status: 'unlocked', userId: staged.userId, deviceStatus: staged.deviceStatus });
     },
-    [staged, deviceId, db, setStaged],
+    [staged, deviceId, db, setStaged, idleTimeoutMs],
   );
 
   const unlockWithPin = useCallback(
@@ -222,6 +263,10 @@ export function AuthProvider({ children }: { readonly children: ReactNode }) {
         setState({ status: 'login_required' });
         return;
       }
+      await persistUnlockWindow(db, {
+        pinKey: result.pinKey,
+        expiresAt: Date.now() + idleTimeoutMs,
+      });
       setSessionRuntime({
         userId: result.userId,
         deviceId,
@@ -233,8 +278,14 @@ export function AuthProvider({ children }: { readonly children: ReactNode }) {
       });
       setState({ status: 'unlocked', userId: result.userId, deviceStatus: result.deviceStatus });
     },
-    [deviceId, db],
+    [deviceId, db, idleTimeoutMs],
   );
+
+  const lock = useCallback(async () => {
+    clearSessionRuntime();
+    await clearUnlockWindow(db);
+    setState({ status: 'locked' });
+  }, [db]);
 
   const logout = useCallback(async () => {
     clearSessionRuntime();
@@ -245,6 +296,66 @@ export function AuthProvider({ children }: { readonly children: ReactNode }) {
     setState({ status: 'login_required' });
   }, [db, setStaged]);
 
+  // Verrouillage automatique par code PIN uniquement après `idleTimeoutMs` (30 min) d'inactivité.
+  const isUnlocked = state.status === 'unlocked';
+  useEffect(() => {
+    if (!isUnlocked) return;
+    let cancelled = false;
+    let lastActivityAt = Date.now();
+    let lastTouchWrittenAt = lastActivityAt;
+    const stepMs = Math.min(30_000, Math.max(50, Math.floor(idleTimeoutMs / 4)));
+
+    const onActivity = () => {
+      const now = Date.now();
+      lastActivityAt = now;
+      if (now - lastTouchWrittenAt >= stepMs) {
+        lastTouchWrittenAt = now;
+        void touchUnlockWindow(db, now + idleTimeoutMs);
+      }
+    };
+
+    const checkExpiry = async () => {
+      const now = Date.now();
+      if (now - lastActivityAt < idleTimeoutMs) return;
+      const sharedExpiry = await readUnlockExpiry(db);
+      if (cancelled) return;
+      if (sharedExpiry !== undefined && sharedExpiry > now) {
+        lastActivityAt = sharedExpiry - idleTimeoutMs;
+        return;
+      }
+      await lock();
+    };
+
+    const onVisibility = () => {
+      if (document.visibilityState === 'hidden') {
+        void touchUnlockWindow(db, lastActivityAt + idleTimeoutMs);
+        return;
+      }
+      void checkExpiry();
+    };
+
+    const onPageHide = () => {
+      void touchUnlockWindow(db, lastActivityAt + idleTimeoutMs);
+    };
+
+    for (const event of ACTIVITY_EVENTS) {
+      window.addEventListener(event, onActivity, { passive: true });
+    }
+    document.addEventListener('visibilitychange', onVisibility);
+    window.addEventListener('pagehide', onPageHide);
+    const intervalId = setInterval(() => void checkExpiry(), stepMs);
+
+    return () => {
+      cancelled = true;
+      for (const event of ACTIVITY_EVENTS) {
+        window.removeEventListener(event, onActivity);
+      }
+      document.removeEventListener('visibilitychange', onVisibility);
+      window.removeEventListener('pagehide', onPageHide);
+      clearInterval(intervalId);
+    };
+  }, [isUnlocked, db, idleTimeoutMs, lock]);
+
   const value = useMemo<AuthContextValue>(
     () => ({
       state,
@@ -254,6 +365,7 @@ export function AuthProvider({ children }: { readonly children: ReactNode }) {
       cancelPasswordChange,
       submitNewPin,
       unlockWithPin,
+      lock,
       logout,
     }),
     [
@@ -264,6 +376,7 @@ export function AuthProvider({ children }: { readonly children: ReactNode }) {
       cancelPasswordChange,
       submitNewPin,
       unlockWithPin,
+      lock,
       logout,
     ],
   );

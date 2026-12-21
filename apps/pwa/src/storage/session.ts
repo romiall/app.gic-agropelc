@@ -17,6 +17,9 @@ import {
 
 export const MAX_PIN_ATTEMPTS = 5;
 
+/** Délai d'inactivité avant reverrouillage par code PIN (30 minutes). */
+export const UNLOCK_IDLE_TIMEOUT_MS = 30 * 60 * 1000;
+
 export type UnlockResult =
   | {
       readonly ok: true;
@@ -28,6 +31,19 @@ export type UnlockResult =
   | { readonly ok: false; readonly reason: 'INVALID_PIN'; readonly attemptsLeft: number }
   | { readonly ok: false; readonly reason: 'WIPED' }
   | { readonly ok: false; readonly reason: 'NO_SESSION' };
+
+export type RestoreUnlockResult =
+  | {
+      readonly ok: true;
+      readonly refreshToken: string;
+      readonly accessToken: string | undefined;
+      readonly accessTokenExpiresAt: number | undefined;
+      readonly userId: string;
+      readonly deviceStatus: 'PENDING' | 'ACTIVE';
+      readonly pinKey: CryptoKey;
+      readonly unlockExpiresAt: number;
+    }
+  | { readonly ok: false; readonly reason: 'NO_SESSION' | 'LOCKED' };
 
 /** Après une connexion en ligne réussie : définit le PIN et chiffre le jeton de session. */
 export async function setupPin(
@@ -135,4 +151,146 @@ export async function wipeDownloadedData(db: GicDatabase): Promise<void> {
 
 export async function hasLocalSession(db: GicDatabase): Promise<boolean> {
   return (await db.session.get('current')) !== undefined;
+}
+
+/**
+ * Conserve la fenêtre de déverrouillage (clé non extractible + échéance de 30 min) afin qu'un
+ * rechargement de page, une mise à jour de la PWA ou un retour d'appel téléphonique ne redemande
+ * pas immédiatement le code PIN.
+ */
+export async function persistUnlockWindow(
+  db: GicDatabase,
+  input: {
+    readonly pinKey: CryptoKey;
+    readonly expiresAt: number;
+    readonly accessToken?: string | undefined;
+    readonly accessTokenExpiresAt?: number | undefined;
+  },
+): Promise<void> {
+  try {
+    const encryptedAccess =
+      input.accessToken !== undefined && input.accessTokenExpiresAt !== undefined
+        ? await encryptText(input.pinKey, input.accessToken)
+        : undefined;
+    await db.session.update('current', {
+      unlock_key: input.pinKey,
+      unlock_expires_at: input.expiresAt,
+      ...(encryptedAccess !== undefined && input.accessTokenExpiresAt !== undefined
+        ? {
+            encrypted_access_token: encryptedAccess.ciphertext,
+            access_token_iv: encryptedAccess.iv,
+            access_token_expires_at: input.accessTokenExpiresAt,
+          }
+        : {}),
+    });
+  } catch {
+    // Repli silencieux si un environnement refuse le stockage d'une CryptoKey dans IndexedDB.
+  }
+}
+
+/** Prolonge l'échéance de la fenêtre de déverrouillage active (jamais si l'écran est verrouillé). */
+export async function touchUnlockWindow(db: GicDatabase, expiresAt: number): Promise<void> {
+  try {
+    await db.transaction('rw', db.session, async () => {
+      const current = await db.session.get('current');
+      if (!current?.unlock_key) return;
+      if (current.unlock_expires_at !== undefined && current.unlock_expires_at >= expiresAt) return;
+      await db.session.update('current', { unlock_expires_at: expiresAt });
+    });
+  } catch {
+    // Sans incidence si la base vient d'être fermée ou vidée.
+  }
+}
+
+export async function readUnlockExpiry(db: GicDatabase): Promise<number | undefined> {
+  try {
+    return (await db.session.get('current'))?.unlock_expires_at;
+  } catch {
+    return undefined;
+  }
+}
+
+/**
+ * Verrouille la session locale : retire la clé temporaire et le jeton d'accès en cache tout en
+ * gardant le jeton de rafraîchissement chiffré (le code PIN suffira pour reprendre).
+ */
+export async function clearUnlockWindow(db: GicDatabase): Promise<void> {
+  try {
+    await db.transaction('rw', db.session, async () => {
+      const current = await db.session.get('current');
+      if (!current) return;
+      await db.session.put({
+        key: 'current',
+        user_id: current.user_id,
+        device_status: current.device_status,
+        ...(current.device_short_code !== undefined
+          ? { device_short_code: current.device_short_code }
+          : {}),
+        encrypted_refresh_token: current.encrypted_refresh_token,
+        iv: current.iv,
+      });
+    });
+  } catch {
+    // Sans incidence si la session a déjà été supprimée.
+  }
+}
+
+/**
+ * Restaure une session encore dans sa fenêtre de 30 min d'inactivité après un rechargement de page
+ * ou une reprise sur mobile ; au-delà de 30 min, efface la clé temporaire et renvoie `LOCKED`.
+ */
+export async function restoreUnlockedSession(
+  db: GicDatabase,
+  now: number = Date.now(),
+): Promise<RestoreUnlockResult> {
+  const session = await db.session.get('current');
+  if (!session) return { ok: false, reason: 'NO_SESSION' };
+  if (
+    !session.unlock_key ||
+    session.unlock_expires_at === undefined ||
+    now >= session.unlock_expires_at
+  ) {
+    if (session.unlock_key !== undefined || session.unlock_expires_at !== undefined) {
+      await clearUnlockWindow(db);
+    }
+    return { ok: false, reason: 'LOCKED' };
+  }
+  try {
+    const refreshToken = await decryptText(session.unlock_key, {
+      ciphertext: session.encrypted_refresh_token,
+      iv: session.iv,
+    });
+    let accessToken: string | undefined;
+    let accessTokenExpiresAt: number | undefined;
+    if (
+      session.encrypted_access_token &&
+      session.access_token_iv &&
+      session.access_token_expires_at !== undefined &&
+      session.access_token_expires_at > now
+    ) {
+      try {
+        accessToken = await decryptText(session.unlock_key, {
+          ciphertext: session.encrypted_access_token,
+          iv: session.access_token_iv,
+        });
+        accessTokenExpiresAt = session.access_token_expires_at;
+      } catch {
+        accessToken = undefined;
+        accessTokenExpiresAt = undefined;
+      }
+    }
+    return {
+      ok: true,
+      refreshToken,
+      accessToken,
+      accessTokenExpiresAt,
+      userId: session.user_id,
+      deviceStatus: session.device_status,
+      pinKey: session.unlock_key,
+      unlockExpiresAt: session.unlock_expires_at,
+    };
+  } catch {
+    await clearUnlockWindow(db);
+    return { ok: false, reason: 'LOCKED' };
+  }
 }

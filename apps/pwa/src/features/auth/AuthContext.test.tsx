@@ -259,6 +259,61 @@ describe('AuthContext (machine à états ECR-ADM-01/02)', () => {
     await waitFor(() => expect(screen.getByTestId('status')).toHaveTextContent('unlocked'));
     expect(getSessionRuntime()?.userId).toBe(FAKE_USER_ID);
   });
+
+  it('un rechargement dans les 30 minutes reste déverrouillé sans redemander le PIN', async () => {
+    await setupPin(getDb(), {
+      userId: FAKE_USER_ID,
+      deviceStatus: 'ACTIVE',
+      refreshToken: 'refresh-token-1',
+      pin: '123456',
+    });
+
+    const user = userEvent.setup();
+    const first = render(
+      <AuthProvider>
+        <TestHarness />
+      </AuthProvider>,
+    );
+    await waitFor(() => expect(screen.getByTestId('status')).toHaveTextContent('locked'));
+    await user.click(screen.getByText('unlock'));
+    await waitFor(() => expect(screen.getByTestId('status')).toHaveTextContent('unlocked'));
+    first.unmount();
+    clearSessionRuntime();
+
+    // Nouveau chargement de la page / reprise après mise à jour PWA : toujours déverrouillé.
+    render(
+      <AuthProvider>
+        <TestHarness />
+      </AuthProvider>,
+    );
+    await waitFor(() => expect(screen.getByTestId('status')).toHaveTextContent('unlocked'));
+    expect(getSessionRuntime()?.refreshToken).toBe('refresh-token-1');
+  });
+
+  it('verrouille automatiquement par PIN (jamais mot de passe) après le délai d’inactivité', async () => {
+    await setupPin(getDb(), {
+      userId: FAKE_USER_ID,
+      deviceStatus: 'ACTIVE',
+      refreshToken: 'refresh-token-1',
+      pin: '123456',
+    });
+
+    const user = userEvent.setup();
+    render(
+      <AuthProvider idleTimeoutMs={150}>
+        <TestHarness />
+      </AuthProvider>,
+    );
+    await waitFor(() => expect(screen.getByTestId('status')).toHaveTextContent('locked'));
+    await user.click(screen.getByText('unlock'));
+    await waitFor(() => expect(screen.getByTestId('status')).toHaveTextContent('unlocked'));
+
+    await waitFor(() => expect(screen.getByTestId('status')).toHaveTextContent(/^locked$/), {
+      timeout: 1500,
+    });
+    expect(getSessionRuntime()).toBeUndefined();
+    expect(await hasLocalSession(getDb())).toBe(true);
+  });
 });
 
 describe('AuthContext : refus d’appareil après un mot de passe juste (AV-213 (c), AV-296)', () => {

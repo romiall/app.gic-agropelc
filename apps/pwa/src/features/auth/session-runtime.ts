@@ -6,9 +6,18 @@
  * React : le moteur de synchronisation (`sync/`) doit pouvoir y accéder hors du rendu React.
  */
 import type { GicDatabase } from '../../storage/db.js';
-import { encryptText } from '../../storage/crypto.js';
+import { decryptText, encryptText } from '../../storage/crypto.js';
 import { wipeDownloadedData } from '../../storage/session.js';
 import { apiUrl } from '../../platform/env.js';
+
+const AUTH_REFRESH_LOCK_NAME = 'gic-auth-refresh';
+const ACCESS_TOKEN_MARGIN_MS = 10_000;
+
+async function withAuthRefreshLock<T>(task: () => Promise<T>): Promise<T> {
+  const locks = typeof navigator !== 'undefined' ? navigator.locks : undefined;
+  if (!locks || typeof locks.request !== 'function') return task();
+  return locks.request(AUTH_REFRESH_LOCK_NAME, task);
+}
 
 export interface SessionRuntime {
   userId: string;
@@ -64,21 +73,20 @@ export async function ensureAccessToken(db: GicDatabase): Promise<AccessTokenRes
   if (!session) return { ok: false, reason: 'SESSION_INVALID' };
 
   const now = Date.now();
-  const MARGIN_MS = 10_000;
   if (
     session.accessToken &&
     session.accessTokenExpiresAt &&
-    session.accessTokenExpiresAt - MARGIN_MS > now
+    session.accessTokenExpiresAt - ACCESS_TOKEN_MARGIN_MS > now
   ) {
     return { ok: true, accessToken: session.accessToken };
   }
 
-  // Un seul renouvellement à la fois : le serveur fait tourner le jeton de rafraîchissement à
-  // chaque appel et refuse sa réutilisation (rotation, `rotateSession`). Plusieurs écrans et le
-  // moteur de synchronisation demandent un jeton en même temps à l'ouverture : sans partage, le
-  // deuxième appel présente un jeton déjà tourné, essuie un refus et vide la session (reconnexion).
+  // Un seul renouvellement à la fois (dans l'onglet et entre onglets via Web Locks) : le serveur
+  // fait tourner le jeton de rafraîchissement à chaque appel et refuse sa réutilisation (rotation,
+  // `rotateSession`). Sans coordination entre onglets, un second onglet présenterait un jeton déjà
+  // tourné, essuierait `TOKEN_REUSE` et révoquerait la session complète.
   if (refreshInFlight && refreshInFlight.session === session) return refreshInFlight.promise;
-  const promise = refreshAccessToken(db, session, now).finally(() => {
+  const promise = withAuthRefreshLock(() => refreshAccessToken(db, session)).finally(() => {
     if (refreshInFlight?.promise === promise) refreshInFlight = undefined;
   });
   refreshInFlight = { session, promise };
@@ -90,8 +98,49 @@ const SESSION_REFUSED_STATUSES: ReadonlySet<number> = new Set([400, 401, 403]);
 async function refreshAccessToken(
   db: GicDatabase,
   session: SessionRuntime,
-  now: number,
 ): Promise<AccessTokenResult> {
+  if (current !== session) return { ok: false, reason: 'SESSION_INVALID' };
+
+  const now = Date.now();
+  if (
+    session.accessToken &&
+    session.accessTokenExpiresAt &&
+    session.accessTokenExpiresAt - ACCESS_TOKEN_MARGIN_MS > now
+  ) {
+    return { ok: true, accessToken: session.accessToken };
+  }
+
+  // Avant d'appeler le serveur, relire la session locale : un autre onglet a pu renouveler et faire
+  // tourner les jetons pendant que cet onglet attendait le verrou.
+  if (typeof db.session?.get === 'function') {
+    const stored = await db.session.get('current').catch(() => undefined);
+    if (stored && stored.user_id === session.userId) {
+      try {
+        const latestRefresh = await decryptText(session.pinKey, {
+          ciphertext: stored.encrypted_refresh_token,
+          iv: stored.iv,
+        });
+        session.refreshToken = latestRefresh;
+        if (
+          stored.encrypted_access_token &&
+          stored.access_token_iv &&
+          stored.access_token_expires_at !== undefined &&
+          stored.access_token_expires_at - ACCESS_TOKEN_MARGIN_MS > now
+        ) {
+          const latestAccess = await decryptText(session.pinKey, {
+            ciphertext: stored.encrypted_access_token,
+            iv: stored.access_token_iv,
+          });
+          session.accessToken = latestAccess;
+          session.accessTokenExpiresAt = stored.access_token_expires_at;
+          return { ok: true, accessToken: latestAccess };
+        }
+      } catch {
+        // Repli sur le jeton en mémoire si la relecture échoue.
+      }
+    }
+  }
+
   let response: Response;
   try {
     response = await fetch(apiUrl('/api/v1/auth/refresh'), {
@@ -129,14 +178,21 @@ async function refreshAccessToken(
     refresh_token: string;
     expires_in: number;
   };
+  const expiresAt = now + body.expires_in * 1000;
   session.accessToken = body.access_token;
-  session.accessTokenExpiresAt = now + body.expires_in * 1000;
+  session.accessTokenExpiresAt = expiresAt;
   session.refreshToken = body.refresh_token;
 
-  const encrypted = await encryptText(session.pinKey, body.refresh_token);
+  const [encryptedRefresh, encryptedAccess] = await Promise.all([
+    encryptText(session.pinKey, body.refresh_token),
+    encryptText(session.pinKey, body.access_token),
+  ]);
   await db.session.update('current', {
-    encrypted_refresh_token: encrypted.ciphertext,
-    iv: encrypted.iv,
+    encrypted_refresh_token: encryptedRefresh.ciphertext,
+    iv: encryptedRefresh.iv,
+    encrypted_access_token: encryptedAccess.ciphertext,
+    access_token_iv: encryptedAccess.iv,
+    access_token_expires_at: expiresAt,
   });
 
   return { ok: true, accessToken: body.access_token };

@@ -1,9 +1,13 @@
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { createTestDb, type GicDatabase } from './db.js';
 import {
+  clearUnlockWindow,
   hasLocalSession,
   MAX_PIN_ATTEMPTS,
+  persistUnlockWindow,
+  restoreUnlockedSession,
   setupPin,
+  UNLOCK_IDLE_TIMEOUT_MS,
   unlockWithPin,
   wipeDownloadedData,
   wipeLocalSession,
@@ -197,5 +201,46 @@ describe('storage/session (PIN local, BR-ADM-024)', () => {
         pin: '12',
       }),
     ).rejects.toThrow();
+  });
+
+  it('fenêtre de déverrouillage (30 min) : restaurée avant échéance, verrouillée et nettoyée au-delà', async () => {
+    const key = await setupPin(db, {
+      userId: 'user-1',
+      deviceStatus: 'ACTIVE',
+      refreshToken: 'refresh-abc',
+      pin: '123456',
+    });
+    const now = 1_700_000_000_000;
+    await persistUnlockWindow(db, {
+      pinKey: key,
+      expiresAt: now + UNLOCK_IDLE_TIMEOUT_MS,
+      accessToken: 'access-xyz',
+      accessTokenExpiresAt: now + 15 * 60_000,
+    });
+
+    const restored = await restoreUnlockedSession(db, now + 10 * 60_000);
+    expect(restored).toMatchObject({
+      ok: true,
+      userId: 'user-1',
+      refreshToken: 'refresh-abc',
+      accessToken: 'access-xyz',
+    });
+
+    // Après 30 min d'inactivité : verrouillé et la clé temporaire est effacée de la base locale.
+    const expired = await restoreUnlockedSession(db, now + UNLOCK_IDLE_TIMEOUT_MS + 1);
+    expect(expired).toEqual({ ok: false, reason: 'LOCKED' });
+    const stored = await db.session.get('current');
+    expect(stored?.unlock_key).toBeUndefined();
+    expect(stored?.unlock_expires_at).toBeUndefined();
+    // Le jeton de rafraîchissement chiffré reste intact pour un déverrouillage par PIN.
+    expect(await unlockWithPin(db, '123456')).toMatchObject({
+      ok: true,
+      refreshToken: 'refresh-abc',
+    });
+
+    // Effacement manuel de la fenêtre de déverrouillage.
+    await persistUnlockWindow(db, { pinKey: key, expiresAt: now + UNLOCK_IDLE_TIMEOUT_MS });
+    await clearUnlockWindow(db);
+    expect(await restoreUnlockedSession(db, now + 1000)).toEqual({ ok: false, reason: 'LOCKED' });
   });
 });

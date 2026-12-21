@@ -1,5 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { GicDatabase } from '../../storage/db.js';
+import { encryptText } from '../../storage/crypto.js';
 import { wipeDownloadedData } from '../../storage/session.js';
 import {
   clearSessionRuntime,
@@ -173,5 +174,35 @@ describe('ensureAccessToken', () => {
     clearSessionRuntime();
     expect(await ensureAccessToken(db)).toEqual({ ok: false, reason: 'SESSION_INVALID' });
     expect(fetchMock).not.toHaveBeenCalled();
+  });
+
+  it('multi-onglets : réutilise le jeton déjà renouvelé par un autre onglet sans rappeler /auth/refresh', async () => {
+    const fetchMock = vi.fn();
+    vi.stubGlobal('fetch', fetchMock);
+    const session = getSessionRuntime()!;
+    const encryptedRefresh = await encryptText(session.pinKey, 'refresh-from-other-tab');
+    const encryptedAccess = await encryptText(session.pinKey, 'access-from-other-tab');
+    const sharedDb = {
+      session: {
+        get: vi.fn(async () => ({
+          key: 'current',
+          user_id: session.userId,
+          device_status: 'ACTIVE',
+          encrypted_refresh_token: encryptedRefresh.ciphertext,
+          iv: encryptedRefresh.iv,
+          encrypted_access_token: encryptedAccess.ciphertext,
+          access_token_iv: encryptedAccess.iv,
+          access_token_expires_at: Date.now() + 10 * 60_000,
+        })),
+        update,
+      },
+    } as unknown as GicDatabase;
+
+    expect(await ensureAccessToken(sharedDb)).toEqual({
+      ok: true,
+      accessToken: 'access-from-other-tab',
+    });
+    expect(fetchMock).not.toHaveBeenCalled();
+    expect(getSessionRuntime()?.refreshToken).toBe('refresh-from-other-tab');
   });
 });
