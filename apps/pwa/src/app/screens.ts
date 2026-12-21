@@ -679,6 +679,18 @@ export const SCREENS: readonly ScreenEntry[] = [
     offline: false,
   },
   {
+    id: 'ECR-VEN-05',
+    path: ROUTES.sales,
+    labelKey: 'sales',
+    group: 'sales',
+    roles: SALE_READER_ROLES,
+    actionCodes: ['SALES'],
+    offline: true,
+    // Ventes du jour signalées (AV-255) : la liste filtrée sur elles.
+    signalCodes: ['SALES_FLAGGED'],
+    signalQuery: { SALES_FLAGGED: '?anomalies=1' },
+  },
+  {
     id: 'ECR-VEN-01',
     path: ROUTES.newSale,
     labelKey: 'new_sale',
@@ -1209,18 +1221,6 @@ export const SCREENS: readonly ScreenEntry[] = [
     roles: ROLE_SETS.distributionDashboard,
     actionCodes: [],
     offline: false,
-  },
-  {
-    id: 'ECR-VEN-05',
-    path: ROUTES.sales,
-    labelKey: 'sales',
-    group: 'sales',
-    roles: SALE_READER_ROLES,
-    actionCodes: [],
-    offline: true,
-    // Ventes du jour signalées (AV-255) : la liste filtrée sur elles.
-    signalCodes: ['SALES_FLAGGED'],
-    signalQuery: { SALES_FLAGGED: '?anomalies=1' },
   },
   {
     id: 'ECR-NOT-01',

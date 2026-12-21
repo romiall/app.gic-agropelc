@@ -44,6 +44,7 @@ export const ROLE_CATALOG: Readonly<Record<string, RoleDefinition>> = {
         primary: true,
         hint: 'Vue globale de l’activité',
       }),
+      action('SALES', 'Ventes', { hint: 'Toutes les ventes et détails', route: '/ventes' }),
       action('VALIDATIONS', 'Validations', { hint: 'Opérations au-dessus des seuils' }),
       action('PRICES', 'Tarifs', { hint: 'Activer les règles de prix' }),
       action('SYNC_STATUS', 'Synchronisation', { route: SYNC_ROUTE }),
@@ -59,6 +60,7 @@ export const ROLE_CATALOG: Readonly<Record<string, RoleDefinition>> = {
         primary: true,
         hint: 'Vue globale consultative de l’activité',
       }),
+      action('SALES', 'Ventes', { hint: 'Toutes les ventes et détails', route: '/ventes' }),
       action('RECEIVABLES', 'Créances', { hint: 'Suivi des retards' }),
       action('COSTS_MARGINS', 'Coûts et marges', { route: '/finance/couts-et-marges' }),
       action('SYNC_STATUS', 'Synchronisation', { route: SYNC_ROUTE }),
@@ -91,8 +93,13 @@ export const ROLE_CATALOG: Readonly<Record<string, RoleDefinition>> = {
     scopeKind: 'ALL',
     conflictRoles: ['FINANCE'],
     actions: [
+      action('SALES', 'Ventes', {
+        primary: true,
+        hint: 'Toutes les ventes et coordonnées',
+        route: '/ventes',
+      }),
       // Indice : la liste montre les retards, aucune relance n'y est enregistrée (AV-304).
-      action('RECEIVABLES', 'Créances', { primary: true, hint: 'Suivi des retards' }),
+      action('RECEIVABLES', 'Créances', { hint: 'Suivi des retards' }),
       action('PAYMENTS', 'Encaissements'),
       action('CASH_SESSIONS', 'Valider les caisses'),
       action('EXPENSES', 'Dépenses'),

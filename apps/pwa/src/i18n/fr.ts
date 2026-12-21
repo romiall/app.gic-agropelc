@@ -110,6 +110,7 @@ export const fr = {
     actions_title: 'Actions du jour',
     kpis_title: 'Indicateurs',
     activity_empty: 'Rien de récent.',
+    view_all_sales: 'Voir toutes les ventes',
     soon: 'Bientôt',
     spark_label: 'Évolution sur {{count}} jours',
     no_roles_title: 'Aucun rôle actif',
@@ -167,7 +168,7 @@ export const fr = {
       home: 'Accueil',
       sync: 'Synchronisation',
       new_sale: '+ Nouvelle vente',
-      sales: 'Ventes récentes',
+      sales: 'Ventes',
       sale_detail: 'Détail d’une vente',
       new_order: '+ Nouvelle commande',
       orders: 'Commandes',
@@ -416,7 +417,7 @@ export const fr = {
     detail: {
       not_found:
         'Vente introuvable sur cet appareil (au-delà de 7 jours, ou hors de votre périmètre).',
-      back: 'Ventes récentes',
+      back: 'Ventes',
       receipt_title: 'Reçu',
       date: 'Le {{date}} à {{time}}',
       seller_you: 'Vendeur : vous',
@@ -721,7 +722,7 @@ export const fr = {
   },
   customer: {
     back: 'Mon portefeuille',
-    back_sales: 'Ventes récentes',
+    back_sales: 'Ventes',
     not_found:
       'Ce compte n’est pas sur ce téléphone (hors de votre périmètre, ou pas encore synchronisé).',
     pending: 'Compte créé sur ce téléphone, pas encore confirmé par la synchronisation.',

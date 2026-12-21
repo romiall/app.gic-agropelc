@@ -720,10 +720,7 @@ describe('Portefeuille et fiche compte (ECR-CRM-01, ECR-CRM-03)', () => {
       'href',
       'tel:+237699887766',
     );
-    expect(screen.getByRole('link', { name: 'Ventes récentes' })).toHaveAttribute(
-      'href',
-      '/ventes',
-    );
+    expect(screen.getByRole('link', { name: 'Ventes' })).toHaveAttribute('href', '/ventes');
     expect(screen.getByText('Mme Honorine')).toBeInTheDocument();
     expect(screen.getByText('VTE-2026-000201')).toBeInTheDocument();
     // Lecture seule pour Finance (sans droit de modification du profil commercial).

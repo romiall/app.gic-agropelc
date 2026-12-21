@@ -10,8 +10,16 @@ describe('Accueil : actions par rôle', () => {
       expect(codesOf(role), role).toContain('NEW_EXPENSE');
     }
     expect(codesOf('FINANCE')).toEqual(
-      expect.arrayContaining(['EXPENSES', 'SUPPLIER_INVOICES', 'SUPPLIER_PAYMENTS']),
+      expect.arrayContaining([
+        'SALES',
+        'RECEIVABLES',
+        'EXPENSES',
+        'SUPPLIER_INVOICES',
+        'SUPPLIER_PAYMENTS',
+      ]),
     );
+    expect(codesOf('FINANCE')[0]).toBe('SALES');
+    expect(codesOf('DIRECTION')).toContain('SALES');
     const finance = Object.fromEntries(
       ROLE_CATALOG.FINANCE!.actions.map((action) => [action.code, action.label]),
     );
@@ -66,6 +74,7 @@ describe('Accueil : actions par rôle', () => {
     expect(sup.conflictRoles).toEqual([]);
     expect(codesOf('SUPERVISION')).toEqual([
       'CONTROL_TOWER',
+      'SALES',
       'RECEIVABLES',
       'COSTS_MARGINS',
       'SYNC_STATUS',

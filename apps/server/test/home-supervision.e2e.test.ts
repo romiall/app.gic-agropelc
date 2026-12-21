@@ -96,7 +96,13 @@ describe('Accueil du rôle SUPERVISION (AV-529)', () => {
   it('actions consultatives seulement : tour de contrôle, créances, coûts et marges, synchronisation', async () => {
     const body = await home();
     const codes = body.sections[0]!.actions.map((action) => action.code);
-    expect(codes).toEqual(['CONTROL_TOWER', 'RECEIVABLES', 'COSTS_MARGINS', 'SYNC_STATUS']);
+    expect(codes).toEqual([
+      'CONTROL_TOWER',
+      'SALES',
+      'RECEIVABLES',
+      'COSTS_MARGINS',
+      'SYNC_STATUS',
+    ]);
     expect(codes).not.toContain('VALIDATIONS');
     expect(codes).not.toContain('PRICES');
   });

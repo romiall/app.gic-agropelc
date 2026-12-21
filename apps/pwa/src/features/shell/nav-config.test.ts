@@ -20,7 +20,7 @@ describe('tabsForRoles (onglets du bas, ADR-049)', () => {
     ['RESP_FERME', [ROUTES.productionLots, ROUTES.eggCollection]],
     ['DIRECTION', [ROUTES.approvals, ROUTES.treasury]],
     ['SUPERVISION', [ROUTES.analyticsDirection, ROUTES.receivables]],
-    ['FINANCE', [ROUTES.receivables, ROUTES.treasury]],
+    ['FINANCE', [ROUTES.sales, ROUTES.receivables]],
     ['RESP_ACHATS', [ROUTES.purchaseRequests, ROUTES.purchaseOrders]],
     ['RESP_COMMERCIAL', [ROUTES.portfolio, ROUTES.orders]],
     ['RESP_PRODUCTION', [ROUTES.productionLots, ROUTES.stock]],

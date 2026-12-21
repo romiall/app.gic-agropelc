@@ -103,10 +103,10 @@ describe('Sidebar', () => {
     expect(finance).toHaveAttribute('aria-expanded', 'true');
     expect(sales).toHaveAttribute('aria-expanded', 'false');
     expect(screen.getByRole('link', { name: 'Créances' })).toHaveAttribute('aria-current', 'page');
-    expect(screen.queryByRole('link', { name: 'Ventes récentes' })).not.toBeInTheDocument();
+    expect(screen.queryByRole('link', { name: 'Ventes' })).not.toBeInTheDocument();
     await user.click(sales);
     expect(sales).toHaveAttribute('aria-expanded', 'true');
-    expect(screen.getByRole('link', { name: 'Ventes récentes' })).toBeInTheDocument();
+    expect(screen.getByRole('link', { name: 'Ventes' })).toBeInTheDocument();
     await user.click(finance);
     expect(finance).toHaveAttribute('aria-expanded', 'false');
   });

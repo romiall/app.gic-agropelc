@@ -170,8 +170,19 @@ function ActivityList({
   readonly today: string;
 }) {
   const { t } = useTranslation();
+  const isRecentSales = activity.code === 'RECENT_SALES';
   return (
-    <Section title={activity.title} headingLevel="h3">
+    <Section
+      title={activity.title}
+      headingLevel="h3"
+      action={
+        isRecentSales ? (
+          <LinkButton to={ROUTES.sales} variant="ghost" size="sm" icon="arrow-right">
+            {t('home.view_all_sales')}
+          </LinkButton>
+        ) : undefined
+      }
+    >
       {activity.items.length === 0 ? (
         <p className="muted">{t('home.activity_empty')}</p>
       ) : (
@@ -188,6 +199,7 @@ function ActivityList({
               title={item.label}
               subtitle={item.detail ?? undefined}
               value={item.amountXaf !== null ? formatKpiValue(item.amountXaf, 'XAF') : undefined}
+              to={isRecentSales ? ROUTES.sale(item.id) : undefined}
             />
           ))}
         </List>

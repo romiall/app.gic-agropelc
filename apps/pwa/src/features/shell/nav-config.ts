@@ -86,7 +86,7 @@ const TAB = {
 const ROLE_TABS: Readonly<Record<string, readonly TabSpec[]>> = {
   DIRECTION: [TAB.approvals, TAB.treasury],
   SUPERVISION: [TAB.controlTower, TAB.receivables],
-  FINANCE: [TAB.receivables, TAB.treasury],
+  FINANCE: [TAB.sales, TAB.receivables],
   RESP_COMMERCIAL: [TAB.customers, TAB.orders],
   COMMERCIAL_TERRAIN: [TAB.customers, TAB.sales],
   COMMERCIAL_SEDENTAIRE: [TAB.orders, TAB.customers],
@@ -136,6 +136,7 @@ export function activeTabId(pathname: string, tabs: readonly TabSpec[]): string 
 /** Icône d'une action de l'accueil (par code) ; les codes inconnus prennent une flèche. */
 const ACTION_ICON: Readonly<Record<string, IconName>> = {
   NEW_SALE: 'cart',
+  SALES: 'cart',
   NEW_ORDER: 'receipt',
   NEW_VISIT: 'users',
   NEW_PROSPECT: 'user',

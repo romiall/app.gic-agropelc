@@ -265,13 +265,25 @@ describe('HomeScreen (ECR-ADM-03)', () => {
     expect(within(valuation).queryByRole('img')).not.toBeInTheDocument();
   });
 
-  it('activité récente : heure du jour même, date courte sinon, montant si présent', async () => {
+  it('activité récente : heure du jour même, date courte sinon, montant si présent, ventes cliquables', async () => {
     request.mockResolvedValue({ ok: true, data: homeResponse() });
     renderHome();
     const activity = await screen.findByRole('region', { name: 'Dernières ventes' });
     expect(within(activity).getByText('13:10')).toBeInTheDocument();
     expect(within(activity).getByText('18 000 F CFA')).toBeInTheDocument();
     expect(within(activity).getByText('6 oct. 09:05')).toBeInTheDocument();
+    expect(within(activity).getByRole('link', { name: /VTE-001/ })).toHaveAttribute(
+      'href',
+      '/ventes/v1',
+    );
+    expect(within(activity).getByRole('link', { name: /VTE-000/ })).toHaveAttribute(
+      'href',
+      '/ventes/v2',
+    );
+    expect(within(activity).getByRole('link', { name: 'Voir toutes les ventes' })).toHaveAttribute(
+      'href',
+      '/ventes',
+    );
   });
 
   it('aucun signal : message rassurant ; aucun rôle : explication', async () => {

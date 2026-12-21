@@ -508,30 +508,46 @@ async function recentSalesActivity(ctx: Context, scope: ReadScope): Promise<Home
     ctx.executor,
     sales.map((sale) => sale.sellerUserId),
   );
-  const customers = new Map<string, string>();
+  const customers = new Map<string, { readonly name: string; readonly phone: string | null }>();
   for (const customerId of new Set(
     sales.flatMap((sale) => (sale.customerId ? [sale.customerId] : [])),
   )) {
-    const customer = await getCustomer(ctx.executor, customerId);
-    if (customer) customers.set(customerId, customer.displayName);
+    let currentId: string | null = customerId;
+    const seen = new Set<string>();
+    let resolved: Awaited<ReturnType<typeof getCustomer>>;
+    for (let hop = 0; hop < 6 && currentId !== null && !seen.has(currentId); hop += 1) {
+      seen.add(currentId);
+      const found = await getCustomer(ctx.executor, currentId);
+      if (!found) break;
+      resolved = found;
+      currentId = found.mergedIntoId;
+    }
+    if (resolved) {
+      customers.set(customerId, { name: resolved.displayName, phone: resolved.phonePrimary });
+    }
   }
   return {
     code: 'RECENT_SALES',
     title: 'Dernières ventes',
-    items: sales.map((sale) => ({
-      id: sale.id,
-      at: sale.occurredAt.toISOString(),
-      label: sale.customerId ? (customers.get(sale.customerId) ?? 'Client') : 'Vente comptoir',
-      detail: `${sale.docNumber} · ${names.get(sale.sellerUserId) ?? 'vendeur'}${
-        sale.paymentStatus === 'PAID'
-          ? ''
-          : sale.paymentStatus === 'UNPAID'
-            ? ' · à crédit'
-            : ' · acompte'
-      }`,
-      amountXaf: sale.totalXaf,
-      tone: sale.flags.length > 0 ? 'warn' : sale.paymentStatus === 'PAID' ? 'good' : 'neutral',
-    })),
+    items: sales.map((sale) => {
+      const customer = sale.customerId ? customers.get(sale.customerId) : undefined;
+      return {
+        id: sale.id,
+        at: sale.occurredAt.toISOString(),
+        label: sale.customerId ? (customer?.name ?? 'Client') : 'Vente comptoir',
+        detail: `${sale.docNumber} · ${names.get(sale.sellerUserId) ?? 'vendeur'}${
+          customer?.phone ? ` · ${customer.phone}` : ''
+        }${
+          sale.paymentStatus === 'PAID'
+            ? ''
+            : sale.paymentStatus === 'UNPAID'
+              ? ' · à crédit'
+              : ' · acompte'
+        }`,
+        amountXaf: sale.totalXaf,
+        tone: sale.flags.length > 0 ? 'warn' : sale.paymentStatus === 'PAID' ? 'good' : 'neutral',
+      };
+    }),
   };
 }
 

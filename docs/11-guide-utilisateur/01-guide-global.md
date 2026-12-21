@@ -1650,6 +1650,7 @@ Une croix indique que le menu propose la page au rôle. Le serveur revérifie ch
 
 | Page | DIR | ADM | RCO | CTE | CSE | VEN | RPR | RFE | MAG | ACH | FIN | SUP |
 |---|:-:|:-:|:-:|:-:|:-:|:-:|:-:|:-:|:-:|:-:|:-:|:-:|
+| Ventes récentes (`/ventes`) | × |  | × | × | × | × |  | × |  |  | × | × |
 | Nouvelle vente (`/ventes/nouvelle`) |  |  | × | × | × | × |  | × |  |  |  |  |
 | Nouvelle commande (`/commandes/nouvelle`) |  |  | × | × | × |  |  |  |  |  |  |  |
 | Commandes (`/commandes`) | × |  | × | × | × | × |  |  | × |  | × | × |
@@ -1660,7 +1661,6 @@ Une croix indique que le menu propose la page au rôle. Le serveur revérifie ch
 | Caisse du point de vente (`/caisse`) |  |  |  |  |  | × |  |  |  |  | × |  |
 | Remises de fonds (`/caisse/remises`) |  |  | × | × | × | × |  | × |  |  | × |  |
 | Distribution par point de vente (`/pdv/distribution`) | × |  | × |  |  | × |  |  | × |  | × | × |
-| Ventes récentes (`/ventes`) | × |  | × | × | × | × |  | × |  |  | × | × |
 | Stock par emplacement (`/stock`) | × | × | × | × | × | × | × | × | × | × | × | × |
 | Transferts (`/stock/transferts`) |  | × |  |  |  |  | × | × | × |  |  |  |
 | Réceptions de transfert (`/stock/receptions`) |  | × |  | × |  | × | × | × | × |  |  |  |
