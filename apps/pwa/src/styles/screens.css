@@ -406,6 +406,21 @@ a.doc-row:hover {
   font-variant-numeric: tabular-nums;
 }
 
+.doc-balance {
+  color: var(--warn);
+  font-size: var(--text-xs);
+  font-variant-numeric: tabular-nums;
+}
+
+.list-footer {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: center;
+  gap: var(--space-3);
+  margin-top: var(--space-3);
+}
+
 .receipt-lines {
   margin: var(--space-3) 0;
   padding: 0;

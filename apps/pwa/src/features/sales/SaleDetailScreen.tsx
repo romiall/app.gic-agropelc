@@ -17,13 +17,14 @@ import { useRememberedNavigation } from '../navigation/navigation-store.js';
 import { useAuth } from '../auth/AuthContext.js';
 import { checkinEnabled, presentedFlags } from '../fieldwork/checkin-setting.js';
 import { EXPECTED_DIRECT_CANCEL } from './quota.js';
-import { formatBusinessDay, formatClockTime } from '../home/format-home.js';
+import { formatBusinessDate, formatBusinessDay, formatClockTime } from '../home/format-home.js';
 import { CommandResult } from './CommandResult.js';
 import { formatMoney, formatQuantity, unitLabel } from './format.js';
 import { AnchorButton, BackLink, Badge, LinkButton } from '../../components/ui/index.js';
 import { readPath, useOnlineRead } from './online-read.js';
 import { recentSales, saleStatusTone, type SaleView } from './recent-sales.js';
 import { useSalesReferences, type SalesReferences } from './references.js';
+import type { CustomerPaymentData } from './types.js';
 import { buyerTelHref, resolveSaleBuyer, type RemoteBuyerContact } from './sale-customer.js';
 import { waitsForOtherUser } from './pending.js';
 import { settingValue } from './stock.js';
@@ -93,6 +94,14 @@ interface RemoteSaleResponse {
       readonly lineTotalXaf: number;
       readonly cancelledXaf: number;
     }[];
+    readonly payments?: readonly {
+      readonly paymentId: string;
+      readonly docNumber: string;
+      readonly methodCode: string;
+      readonly amountXaf: number;
+      readonly status: string;
+      readonly allocatedAt: string;
+    }[];
   };
 }
 
@@ -134,12 +143,42 @@ function fromRemoteSale(remote: RemoteSaleResponse['sale']): SaleView {
   };
 }
 
-/** Encaissements actifs d'une vente servie par le serveur (reçus imprimables). */
-function salePayments(saleId: string, refs: SalesReferences) {
-  const sale = refs.sales.find((candidate) => candidate.id === saleId);
-  if (!sale) return [];
-  const ids = new Set(sale.payments.filter((p) => p.status === 'ACTIVE').map((p) => p.payment_id));
-  return refs.payments.filter((payment) => ids.has(payment.id));
+/** Encaissements actifs d'une vente (reçus imprimables) : locaux, ou portés par la vente en ligne (> 7 jours). */
+function salePayments(
+  sale: SaleView,
+  refs: SalesReferences,
+  remoteSale: RemoteSaleResponse['sale'] | undefined,
+): readonly CustomerPaymentData[] {
+  const local = refs.sales.find((candidate) => candidate.id === sale.id);
+  if (local) {
+    const ids = new Set(
+      local.payments.filter((p) => p.status === 'ACTIVE').map((p) => p.payment_id),
+    );
+    return refs.payments.filter((payment) => ids.has(payment.id));
+  }
+  const remotePayments = remoteSale?.payments ?? [];
+  const seen = new Set<string>();
+  const out: CustomerPaymentData[] = [];
+  for (const payment of remotePayments) {
+    if (payment.status !== 'ACTIVE' || seen.has(payment.paymentId)) continue;
+    seen.add(payment.paymentId);
+    out.push({
+      id: payment.paymentId,
+      doc_number: payment.docNumber,
+      status: 'RECORDED',
+      customer_id: sale.customerId,
+      site_id: sale.siteId ?? '',
+      payment_method_code: payment.methodCode,
+      amount_xaf: payment.amountXaf,
+      external_reference: null,
+      received_by_user_id: sale.sellerUserId,
+      unallocated_xaf: 0,
+      occurred_at: payment.allocatedAt,
+      customer_display_name: sale.customerName,
+      customer_phone_primary: sale.customerPhone,
+    });
+  }
+  return out;
 }
 
 const DEFAULT_CANCEL_MINUTES = 15;
@@ -439,7 +478,13 @@ export function SaleDetailScreen() {
         </header>
         <p className="receipt-meta">
           {t('sales.detail.date', {
-            date: formatBusinessDay(businessDayOf(new Date(sale.occurredAt))),
+            date: (() => {
+              const saleDay = businessDayOf(new Date(sale.occurredAt));
+              const currentYear = businessDayOf(clock.now()).slice(0, 4);
+              return saleDay.slice(0, 4) === currentYear
+                ? formatBusinessDay(saleDay)
+                : formatBusinessDate(saleDay);
+            })(),
             time: formatClockTime(sale.occurredAt),
           })}
           {location ? ` · ${location.name}` : ''}
@@ -571,7 +616,7 @@ export function SaleDetailScreen() {
           demande={() => demandeFacture(saleForPieces, refs)}
         />
       ) : null}
-      {salePayments(sale.id, refs).map((payment) => (
+      {salePayments(saleForPieces, refs, remoteSaleData).map((payment) => (
         <PieceAction
           key={payment.id}
           cle={`RE:${payment.id}`}

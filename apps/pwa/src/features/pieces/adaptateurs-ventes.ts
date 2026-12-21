@@ -232,7 +232,8 @@ export function demandeFacture(
 ): DemandePiece {
   const c = client(refs, sale.customerId);
   const projection = refs.sales.find((s) => s.id === sale.id);
-  const echeance = projection?.due_date ? jourPiece(projection.due_date) : null;
+  const dueDate = projection?.due_date ?? sale.dueDate;
+  const echeance = dueDate ? jourPiece(dueDate) : null;
   const lignes = lignesRestantes(sale, refs);
   const total = lignes.reduce((t, l) => t + l.lineTotalXaf, 0);
   return {

@@ -519,4 +519,206 @@ describe('Ventes récentes et détail (ECR-VEN-05)', () => {
       'tel:+237655889900',
     );
   });
+
+  it('liste en ligne : affiche toutes les ventes au-delà de 7 jours avec pagination et recherche', async () => {
+    const OLD_SALE_1 = '01900000-0000-7000-8000-0000000000f1';
+    const OLD_SALE_2 = '01900000-0000-7000-8000-0000000000f2';
+    const REMOTE_CUST_1 = '01900000-0000-7000-8000-000000000081';
+    const REMOTE_CUST_2 = '01900000-0000-7000-8000-000000000082';
+    const db = getDb();
+    await db.navigation.put({
+      user_id: IDS.user,
+      roles: ['FINANCE'],
+      sections: [],
+      saved_at: '2026-10-10T08:00:00.000Z',
+    });
+
+    vi.spyOn(apiClient, 'authorizedRequest').mockImplementation((async (_db, path) => {
+      if (path === '/api/v1/sales?limit=200') {
+        return {
+          ok: true,
+          data: {
+            sales: [
+              {
+                id: SALE_ID,
+                docNumber: 'VTE-2026-000123',
+                status: 'CONFIRMED',
+                paymentStatus: 'PARTIALLY_PAID',
+                occurredAt: '2026-10-10T08:30:00.000Z',
+                customerId: IDS.customer,
+                customerName: 'Boutique Mvog-Mbi',
+                customerPhone: '+237 699 11 22 33',
+                sellerUserId: IDS.user,
+                sellerName: 'Moi',
+                commercialUserId: null,
+                commercialName: null,
+                fromLocationId: IDS.pos,
+                siteId: IDS.site,
+                netTotalXaf: 9000,
+                amountPaidXaf: 4000,
+                balanceDueXaf: 5000,
+                dueDate: null,
+                capturedOffline: false,
+                flags: [],
+              },
+              {
+                id: OLD_SALE_1,
+                docNumber: 'VTE-2026-000045',
+                status: 'CONFIRMED',
+                paymentStatus: 'UNPAID',
+                occurredAt: '2026-09-01T11:15:00.000Z',
+                customerId: REMOTE_CUST_1,
+                customerName: 'Supermarché Bonapriso',
+                customerPhone: '+237 677 44 55 66',
+                sellerUserId: '01900000-0000-7000-8000-000000000009',
+                sellerName: 'Romial Commercial',
+                commercialUserId: null,
+                commercialName: null,
+                fromLocationId: IDS.pos,
+                siteId: IDS.site,
+                netTotalXaf: 450000,
+                amountPaidXaf: 0,
+                balanceDueXaf: 450000,
+                dueDate: '2026-09-15',
+                capturedOffline: false,
+                flags: [],
+              },
+            ],
+            next_cursor: OLD_SALE_1,
+          },
+        };
+      }
+      if (path === `/api/v1/sales?limit=200&cursor=${OLD_SALE_1}`) {
+        return {
+          ok: true,
+          data: {
+            sales: [
+              {
+                id: OLD_SALE_2,
+                docNumber: 'VTE-2025-000008',
+                status: 'CONFIRMED',
+                paymentStatus: 'PAID',
+                occurredAt: '2025-12-20T09:00:00.000Z',
+                customerId: REMOTE_CUST_2,
+                customerName: 'Restaurant Deïdo',
+                customerPhone: '+237 691 00 11 22',
+                sellerUserId: '01900000-0000-7000-8000-000000000009',
+                sellerName: 'Romial Commercial',
+                commercialUserId: null,
+                commercialName: null,
+                fromLocationId: IDS.pos,
+                siteId: IDS.site,
+                netTotalXaf: 120000,
+                amountPaidXaf: 120000,
+                balanceDueXaf: 0,
+                dueDate: null,
+                capturedOffline: false,
+                flags: [],
+              },
+            ],
+            next_cursor: null,
+          },
+        };
+      }
+      return { ok: false, reason: 'HTTP_ERROR', status: 404, body: undefined };
+    }) as typeof apiClient.authorizedRequest);
+
+    const user = userEvent.setup();
+    renderAt('/ventes');
+
+    // Page 1 chargée : vente locale en attente + vente récente + vente ancienne (> 7 jours).
+    const oldLink = await screen.findByRole('link', { name: /Ouvrir la vente VTE-2026-000045/ });
+    expect(oldLink).toHaveTextContent('Supermarché Bonapriso');
+    expect(oldLink).toHaveTextContent('+237 677 44 55 66');
+    expect(oldLink).toHaveTextContent('Romial Commercial');
+    expect(oldLink).toHaveTextContent('Reste : 450 000 F CFA');
+
+    // Pagination : charger les ventes plus anciennes.
+    await user.click(screen.getByRole('button', { name: 'Charger les ventes plus anciennes' }));
+    const olderLink = await screen.findByRole('link', { name: /Ouvrir la vente VTE-2025-000008/ });
+    expect(olderLink).toHaveTextContent('Restaurant Deïdo');
+    expect(olderLink).toHaveTextContent('+237 691 00 11 22');
+    expect(olderLink).toHaveTextContent('2025');
+    expect(
+      screen.queryByRole('button', { name: 'Charger les ventes plus anciennes' }),
+    ).not.toBeInTheDocument();
+
+    // Recherche par chiffres du téléphone.
+    await user.type(screen.getByLabelText('Rechercher'), '677445566');
+    const filtered = screen.getAllByRole('link', { name: /Ouvrir la vente/ });
+    expect(filtered).toHaveLength(1);
+    expect(filtered[0]).toHaveTextContent('Supermarché Bonapriso');
+  });
+
+  it('vente au-delà de 7 jours avec encaissement : propose aussi le reçu d’encaissement', async () => {
+    const OLD_SALE = '01900000-0000-7000-8000-0000000000fd';
+    const REMOTE_CUSTOMER = '01900000-0000-7000-8000-000000000088';
+    vi.spyOn(apiClient, 'authorizedRequest').mockImplementation((async (_db, path) => {
+      if (path === `/api/v1/sales/${OLD_SALE}`) {
+        return {
+          ok: true,
+          data: {
+            sale: {
+              id: OLD_SALE,
+              docNumber: 'VTE-2025-000099',
+              status: 'CONFIRMED',
+              paymentStatus: 'PAID',
+              occurredAt: '2025-11-12T10:00:00.000Z',
+              customerId: REMOTE_CUSTOMER,
+              customer: {
+                id: REMOTE_CUSTOMER,
+                displayName: 'Grossiste Ndokoti',
+                contactName: 'M. Blaise',
+                phonePrimary: '+237 698 11 22 33',
+                addressText: 'Ndokoti, Douala',
+              },
+              sellerUserId: '01900000-0000-7000-8000-000000000009',
+              sellerName: 'Romial Commercial',
+              commercialUserId: null,
+              fromLocationId: IDS.pos,
+              siteId: IDS.site,
+              netTotalXaf: 900000,
+              amountPaidXaf: 900000,
+              balanceDueXaf: 0,
+              dueDate: null,
+              capturedOffline: false,
+              flags: [],
+              lines: [
+                {
+                  productId: IDS.chicken,
+                  productName: 'Poulet de chair',
+                  quantity: 300,
+                  unitCode: 'U',
+                  unitPriceXaf: 3000,
+                  discountXaf: 0,
+                  lineTotalXaf: 900000,
+                  cancelledXaf: 0,
+                },
+              ],
+              payments: [
+                {
+                  paymentId: '01900000-0000-7000-8000-000000000099',
+                  docNumber: 'ENC-2025-000099',
+                  methodCode: 'ESPECES',
+                  amountXaf: 900000,
+                  status: 'ACTIVE',
+                  allocatedAt: '2025-11-12T10:05:00.000Z',
+                },
+              ],
+            },
+          },
+        };
+      }
+      return { ok: false, reason: 'HTTP_ERROR', status: 404, body: undefined };
+    }) as typeof apiClient.authorizedRequest);
+
+    renderAt(`/ventes/${OLD_SALE}`);
+    const receipt = await screen.findByRole('article', { name: /Reçu VTE-2025-000099/ });
+    expect(within(receipt).getByText(/12 novembre 2025/)).toBeInTheDocument();
+    expect(within(receipt).getByRole('link', { name: '+237 698 11 22 33' })).toHaveAttribute(
+      'href',
+      'tel:+237698112233',
+    );
+    expect(screen.getByRole('button', { name: /Reçu ENC-2025-000099/ })).toBeInTheDocument();
+  });
 });

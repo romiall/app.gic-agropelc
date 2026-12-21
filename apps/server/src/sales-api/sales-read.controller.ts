@@ -425,7 +425,16 @@ export class SalesReadController {
       limit: query.limit ?? SALES_LIST_DEFAULT_LIMIT,
     });
     const allowedSales = await this.keepAllowed(request, now, SALE_READ, scope.all, page.items);
-    const contacts = await this.customerContactsByIds(allowedSales.map((sale) => sale.customerId));
+    const [contacts, userNames] = await Promise.all([
+      this.customerContactsByIds(allowedSales.map((sale) => sale.customerId)),
+      userFullNames(
+        this.db,
+        allowedSales.flatMap((sale) => [
+          sale.sellerUserId,
+          ...(sale.commercialUserId ? [sale.commercialUserId] : []),
+        ]),
+      ),
+    ]);
     return {
       sales: allowedSales.map((sale) => {
         const contact = sale.customerId ? contacts.get(sale.customerId) : undefined;
@@ -433,6 +442,10 @@ export class SalesReadController {
           ...sale,
           customerName: contact?.displayName ?? null,
           customerPhone: contact?.phonePrimary ?? null,
+          sellerName: userNames.get(sale.sellerUserId) ?? null,
+          commercialName: sale.commercialUserId
+            ? (userNames.get(sale.commercialUserId) ?? null)
+            : null,
         };
       }),
       next_cursor: page.nextCursor,
